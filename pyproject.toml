@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "anki-agent-sidder-addon"
+version = "0.1.0"
+description = "Anki Desktop sidebar add-on integrating popular AI agents via Agent Client Protocol (ACP)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0",
+  "ruff>=0.6",
+  "mypy>=1.11",
+]
+e2e = [
+  "pytest>=8.0",
+  "anki>=25.2",
+  "aqt>=25.2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+markers = [
+  "integration: tests requiring real Anki Collection backend",
+  "e2e: end-to-end tests launching real Anki Desktop GUI with QtWebEngine CDP",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests", "scripts"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = "src"
+strict = false
+warn_unused_ignores = true
+ignore_missing_imports = true

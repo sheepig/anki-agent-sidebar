@@ -1,0 +1,37 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Build & distribution
+dist/
+build/
+*.ankiaddon
+.anki_preview/
+
+# Anki runtime artifacts inside addon dir
+src/anki_agent_sidder/meta.json
+src/anki_agent_sidder/user_files/
+
+# OS & editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Frontend build toolchain
+frontend/node_modules/
+.pnpm-store/
+
+# Local third-party agent skills
+.gemini/
+.agents/skills/baseline-ui/
+.agents/skills/frontend-design/
+.agents/skills/improve-ui/
+.agents/skills/ui-skills-root/
