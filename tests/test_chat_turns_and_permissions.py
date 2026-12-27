@@ -12,10 +12,10 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from anki_agent_sidder.acp.client import AcpClient
-from anki_agent_sidder.acp.protocol import extract_prompt_result_text, parse_session_update
-from anki_agent_sidder.addon import AddonController
-from anki_agent_sidder.anki_bridge.context import CardContextSnapshot
+from anki_agent_sidebar.acp.client import AcpClient
+from anki_agent_sidebar.acp.protocol import extract_prompt_result_text, parse_session_update
+from anki_agent_sidebar.addon import AddonController
+from anki_agent_sidebar.anki_bridge.context import CardContextSnapshot
 
 
 class _FakeAddonManager:
@@ -23,7 +23,7 @@ class _FakeAddonManager:
         self.config = dict(config or {})
 
     def addonFromModule(self, module_name: str) -> str:
-        return "anki_agent_sidder"
+        return "anki_agent_sidebar"
 
     def getConfig(self, module_name: str) -> dict[str, Any]:
         return json.loads(json.dumps(self.config))
@@ -245,7 +245,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
     controller._current_snapshot = CardContextSnapshot(
@@ -402,7 +402,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -505,7 +505,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -594,7 +594,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -702,7 +702,7 @@ for line in sys.stdin:
 
 
 def test_stream_update_coalescer_merges_preserves_order_and_flushes() -> None:
-    from anki_agent_sidder.acp.stream_coalescer import StreamUpdateCoalescer
+    from anki_agent_sidebar.acp.stream_coalescer import StreamUpdateCoalescer
 
     emitted: list[dict[str, Any]] = []
     coalescer = StreamUpdateCoalescer(emitted.append, flush_interval_ms=60)
@@ -804,7 +804,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 

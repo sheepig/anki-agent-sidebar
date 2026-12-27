@@ -10,20 +10,20 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from anki_agent_sidder.anki_bridge.context import (
+from anki_agent_sidebar.anki_bridge.context import (
     CardContextSnapshot,
     build_injected_card_context,
     render_card_template,
     strip_html,
 )
-from anki_agent_sidder.config import merge_config
-from anki_agent_sidder.anki_bridge.mutations import (
+from anki_agent_sidebar.config import merge_config
+from anki_agent_sidebar.anki_bridge.mutations import (
     NoteFieldPatch,
     NotePatchProposal,
     build_patch_diff,
     compute_patched_field_value,
 )
-from anki_agent_sidder.modes.schema import QuickAction, load_modes
+from anki_agent_sidebar.modes.schema import QuickAction, load_modes
 
 
 class TestContextAndModes(unittest.TestCase):

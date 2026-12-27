@@ -6,7 +6,7 @@ import "./index.css";
 initBridge();
 
 function mount() {
-  const root = document.getElementById("sidder-app");
+  const root = document.getElementById("sidebar-app");
   if (root) {
     render(<App />, root);
   }

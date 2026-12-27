@@ -1,20 +1,20 @@
-import type { FrontendCommand, SidderEvent } from "./types";
+import type { FrontendCommand, SidebarEvent } from "./types";
 
 declare global {
   function pycmd(cmd: string): void;
   interface Window {
-    AnkiSidder?: {
-      onEvent: (event: SidderEvent) => void;
+    AnkiSidebar?: {
+      onEvent: (event: SidebarEvent) => void;
     };
   }
 }
 
-type EventListener = (event: SidderEvent) => void;
+type EventListener = (event: SidebarEvent) => void;
 
 let listener: EventListener | null = null;
-const pendingQueue: SidderEvent[] = [];
+const pendingQueue: SidebarEvent[] = [];
 
-function dispatchEvent(event: SidderEvent): void {
+function dispatchEvent(event: SidebarEvent): void {
   if (!event || !event.type) return;
   if (listener) {
     listener(event);
@@ -24,7 +24,7 @@ function dispatchEvent(event: SidderEvent): void {
 }
 
 export function initBridge(): void {
-  window.AnkiSidder = { onEvent: dispatchEvent };
+  window.AnkiSidebar = { onEvent: dispatchEvent };
 }
 
 export function subscribeEvents(cb: EventListener): () => void {
@@ -42,7 +42,7 @@ export function subscribeEvents(cb: EventListener): () => void {
 
 export function sendToPython(payload: FrontendCommand): void {
   if (typeof pycmd === "function") {
-    pycmd("sidder:" + JSON.stringify(payload));
+    pycmd("sidebar:" + JSON.stringify(payload));
   }
 }
 

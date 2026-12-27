@@ -1,11 +1,13 @@
-import { ChevronRight, FileText } from "lucide-preact";
+import { ChevronRight, FileText, Square, Volume2 } from "lucide-preact";
 import { memo } from "preact/compat";
 import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
+import { AudioClipCard, InlineBase64AudioPlayer } from "@/components/AudioClipCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { renderMarkdown } from "@/lib/markdown";
 import type {
   AssistantTurnItem,
+  AudioClipItem,
   ChatItem,
   InjectedCardContextPayload,
   NewCardProposalItem,
@@ -131,35 +133,51 @@ const UserMessageRow = memo(function UserMessageRow({
       Array.isArray(item.injectedContext.fields) &&
       item.injectedContext.fields.length > 0,
   );
+  const bubble = (
+    <div class="msg user ml-auto flex max-w-[88%] flex-col gap-1.5 whitespace-pre-wrap break-words rounded-lg border border-accent-border bg-accent px-2.5 py-1.5 text-[13px] text-foreground">
+      {item.audio ? (
+        <InlineBase64AudioPlayer
+          data={item.audio.data}
+          mimeType={item.audio.mimeType}
+          durationMs={item.audio.durationMs}
+          label={t("voiceMessageLabel", "Voice message")}
+          compact
+          t={t}
+        />
+      ) : null}
+      {item.text ? <div>{item.text}</div> : null}
+    </div>
+  );
   if (hasInjected && item.injectedContext) {
     return (
       <div class="flex flex-col items-end gap-1">
         <InjectedCardContextChip context={item.injectedContext} t={t} />
-        <div class="msg user ml-auto max-w-[88%] whitespace-pre-wrap break-words rounded-lg border border-accent-border bg-accent px-2.5 py-1.5 text-[13px] text-foreground">
-          {item.text}
-        </div>
+        {bubble}
       </div>
     );
   }
-  return (
-    <div class="msg user ml-auto max-w-[88%] whitespace-pre-wrap break-words rounded-lg border border-accent-border bg-accent px-2.5 py-1.5 text-[13px] text-foreground">
-      {item.text}
-    </div>
-  );
+  return bubble;
 });
 
 const AssistantMessageCard = memo(function AssistantMessageCard({
   item,
+  isSpeaking,
   t,
+  onPlayText,
+  onStopAudio,
 }: {
   item: AssistantTurnItem;
+  isSpeaking: boolean;
   t: TranslateFn;
+  onPlayText: (clipId: string, text: string) => void;
+  onStopAudio: () => void;
 }) {
   const hasThoughts = Boolean(item.thoughtText.trim());
   const html = useMemo(
     () => (item.bodyMarkdown ? renderMarkdown(item.bodyMarkdown) : ""),
     [item.bodyMarkdown],
   );
+  const canSpeak = !item.pending && Boolean(item.bodyMarkdown.trim());
 
   return (
     <div
@@ -223,16 +241,53 @@ const AssistantMessageCard = memo(function AssistantMessageCard({
         </div>
       ) : null}
 
+      {item.audioBlocks.length > 0 ? (
+        <div class="msg-audio-blocks flex flex-col gap-1">
+          {item.audioBlocks.map((block, idx) => (
+            <InlineBase64AudioPlayer
+              key={idx}
+              data={block.data}
+              mimeType={block.mimeType}
+              label={t("agentAudioLabel", "Agent audio")}
+              t={t}
+            />
+          ))}
+        </div>
+      ) : null}
+
       {item.mutedNotice ? (
         <div class="msg-body md-content is-muted text-xs italic text-muted-foreground">
           {item.mutedNotice}
         </div>
-      ) : (
+      ) : html ? (
         <div
           class="msg-body md-content break-words text-[13px] leading-relaxed"
           dangerouslySetInnerHTML={{ __html: html }}
         />
-      )}
+      ) : null}
+
+      {canSpeak ? (
+        <div class="flex items-center justify-end pt-0.5">
+          <button
+            type="button"
+            class={cn(
+              "msg-speak-btn inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors",
+              isSpeaking
+                ? "bg-destructive-soft text-destructive"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground",
+            )}
+            title={isSpeaking ? t("stopAudioBtn", "Stop") : t("readAloudBtn", "Listen")}
+            aria-label={isSpeaking ? t("stopAudioBtn", "Stop") : t("readAloudBtn", "Listen")}
+            onClick={() => (isSpeaking ? onStopAudio() : onPlayText(item.id, item.bodyMarkdown))}
+          >
+            {isSpeaking ? (
+              <Square class="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Volume2 class="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 });
@@ -456,22 +511,30 @@ const NewCardCard = memo(function NewCardCard({
 
 export interface MessageListProps {
   items: ChatItem[];
+  playingClipId: string;
   t: TranslateFn;
   onRespondPermission: (requestId: string, optionId: string, label: string, cancelled: boolean) => void;
   onApplyNotePatch: (proposalId: string) => void;
   onDismissNotePatch: (proposalId: string) => void;
   onApplyNewCard: (proposalId: string) => void;
   onDismissNewCard: (proposalId: string) => void;
+  onPlayAudioClip: (item: AudioClipItem, speed: number) => void;
+  onPlayMessageAudio: (clipId: string, text: string) => void;
+  onStopAudio: () => void;
 }
 
 export function MessageList({
   items,
+  playingClipId,
   t,
   onRespondPermission,
   onApplyNotePatch,
   onDismissNotePatch,
   onApplyNewCard,
   onDismissNewCard,
+  onPlayAudioClip,
+  onPlayMessageAudio,
+  onStopAudio,
 }: MessageListProps) {
   const scrollRef = useRef<HTMLElement>(null);
   const shouldAutoScrollRef = useRef(true);
@@ -558,7 +621,28 @@ export function MessageList({
             );
           }
           if (item.kind === "assistant") {
-            return <AssistantMessageCard key={item.id} item={item} t={t} />;
+            return (
+              <AssistantMessageCard
+                key={item.id}
+                item={item}
+                isSpeaking={playingClipId === item.id}
+                t={t}
+                onPlayText={onPlayMessageAudio}
+                onStopAudio={onStopAudio}
+              />
+            );
+          }
+          if (item.kind === "audio_clip") {
+            return (
+              <AudioClipCard
+                key={item.id}
+                item={item}
+                isPlaying={playingClipId === item.clipId}
+                t={t}
+                onPlay={(_clipId, speed) => onPlayAudioClip(item, speed)}
+                onStop={onStopAudio}
+              />
+            );
           }
           if (item.kind === "permission") {
             return <PermissionCard key={item.id} item={item} t={t} onRespond={onRespondPermission} />;

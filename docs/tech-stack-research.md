@@ -97,7 +97,7 @@ ACP 协议在 `session/new` 时支持客户端声明 `mcpServers`。相比只靠
 | **主题适配** | 需手工覆盖 Qt QSS | 通过 shadcn CSS 变量映射 Anki `nightMode` / `night-mode` 自适应浅色/深色主题 |
 | **开发迭代效率** | 每次改布局成本高 | Vite 单包构建（约 1 秒），配合 `QTWEBENGINE_REMOTE_DEBUGGING=8080` 可直接用 Chrome DevTools 调试 |
 
-**结论**：采用 **`QDockWidget` 托管 `AnkiWebView`**（`default_css=False` 隔离 Anki 默认样式），前端源码位于 `frontend/`，基于 **TypeScript + Preact + Tailwind CSS v4 + shadcn 风格纯 Preact 组件（`cva` + `tailwind-merge` + `lucide-preact`）**，通过 Vite 构建为单包静态资源输出至 `src/anki_agent_sidder/web/`（`sidebar.js` + `sidebar.css`），经由 `setWebExports` + `set_bridge_command` (`pycmd`) + `webview.eval()` 实现强类型双向通信。
+**结论**：采用 **`QDockWidget` 托管 `AnkiWebView`**（`default_css=False` 隔离 Anki 默认样式），前端源码位于 `frontend/`，基于 **TypeScript + Preact + Tailwind CSS v4 + shadcn 风格纯 Preact 组件（`cva` + `tailwind-merge` + `lucide-preact`）**，通过 Vite 构建为单包静态资源输出至 `src/anki_agent_sidebar/web/`（`sidebar.js` + `sidebar.css`），经由 `setWebExports` + `set_bridge_command` (`pycmd`) + `webview.eval()` 实现强类型双向通信。
 
 #### (4) 并发与线程模型：Qt 主线程 + 独立 `asyncio` 守护线程 + `QueryOp`/`CollectionOp`
 

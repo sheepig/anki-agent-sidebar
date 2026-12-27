@@ -10,13 +10,13 @@ import types
 from pathlib import Path
 from typing import Any
 
-from anki_agent_sidder.acp.session_options import (
+from anki_agent_sidebar.acp.session_options import (
     AgentPreferencesStore,
     fetch_magpie_models,
     merge_session_options_update,
     parse_session_options,
 )
-from anki_agent_sidder.addon import AddonController
+from anki_agent_sidebar.addon import AddonController
 
 MOCK_OPTIONS_AGENT_SCRIPT = r"""
 import json, os, sys
@@ -308,7 +308,7 @@ def test_logged_in_agent_loads_options_persists_per_agent_and_restores_on_restar
     }
 
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager(config))
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     # Mark both agents as logged in via saved credentials
     controller._credentials.set_env_var("agent-full", "TEST_KEY", "1")
     controller._credentials.set_env_var("agent-legacy", "TEST_KEY", "1")
@@ -380,7 +380,7 @@ def test_logged_in_agent_loads_options_persists_per_agent_and_restores_on_restar
 
     # Restart controller -> remembers last selected agent (agent-legacy) & model-b automatically!
     mw2 = types.SimpleNamespace(addonManager=_FakeAddonManager(config))
-    controller2 = AddonController(mw2, "anki_agent_sidder", user_files_dir=user_files)
+    controller2 = AddonController(mw2, "anki_agent_sidebar", user_files_dir=user_files)
     dock2 = _RecordingDock()
     controller2._dock = dock2  # type: ignore[assignment]
     try:
@@ -441,13 +441,13 @@ def test_magpie_compatibility_fallback_and_graceful_degradation(
         )
         return _FakeHttpResp(payload)
 
-    monkeypatch.setattr("anki_agent_sidder.acp.session_options.urllib.request.urlopen", _fake_urlopen)
+    monkeypatch.setattr("anki_agent_sidebar.acp.session_options.urllib.request.urlopen", _fake_urlopen)
     monkeypatch.setattr(
-        "anki_agent_sidder.acp.auth.is_local_gateway_reachable",
+        "anki_agent_sidebar.acp.auth.is_local_gateway_reachable",
         lambda host, p, **kw: host == "127.0.0.1" and p == port,
     )
     monkeypatch.setattr(
-        "anki_agent_sidder.acp.runtime.is_local_gateway_reachable",
+        "anki_agent_sidebar.acp.runtime.is_local_gateway_reachable",
         lambda host, p, **kw: host == "127.0.0.1" and p == port,
     )
 
@@ -490,7 +490,7 @@ def test_magpie_compatibility_fallback_and_graceful_degradation(
             }
         )
     )
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -587,7 +587,7 @@ def test_last_selected_agent_and_mode_cached_and_restored_with_fallbacks(
 
     # 1. Select agent-b and a custom mode -> persisted to agent_preferences.json
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager(config))
-    c1 = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    c1 = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock1 = _RecordingDock()
     c1._dock = dock1  # type: ignore[assignment]
     c1._handle_frontend_command({"action": "ready"})
@@ -615,7 +615,7 @@ def test_last_selected_agent_and_mode_cached_and_restored_with_fallbacks(
     # 2. Restart controller -> restores agent-b and the custom mode
     c2 = AddonController(
         types.SimpleNamespace(addonManager=_FakeAddonManager(config)),
-        "anki_agent_sidder",
+        "anki_agent_sidebar",
         user_files_dir=user_files,
     )
     dock2 = _RecordingDock()
@@ -636,7 +636,7 @@ def test_last_selected_agent_and_mode_cached_and_restored_with_fallbacks(
     prefs.set_last_mode_id("deleted_mode_xyz")
     c3 = AddonController(
         types.SimpleNamespace(addonManager=_FakeAddonManager(config)),
-        "anki_agent_sidder",
+        "anki_agent_sidebar",
         user_files_dir=user_files,
     )
     dock3 = _RecordingDock()

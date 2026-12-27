@@ -14,7 +14,12 @@ import {
   applyAcpUpdateToMessages,
   applyTurnDoneToMessages,
   applyTurnErrorToMessages,
+  applyTurnStartedToMessages,
   createAssistantTurn,
+  createAudioClipCard,
+  createNewCardProposalCard,
+  createNotePatchCard,
+  createPermissionCard,
   disablePendingPermissions,
   insertBeforeTurn,
   makeModeForm,
@@ -22,11 +27,12 @@ import {
 } from "@/lib/chatState";
 import type {
   AgentItem,
+  AudioAttachment,
+  AudioClipPayload,
   AuthStatePayload,
   CardContext,
   CardVariable,
   ChatItem,
-  InjectedCardContextPayload,
   LanguageOption,
   NewCardProposalPayload,
   NotePatchProposalPayload,
@@ -35,9 +41,10 @@ import type {
   SessionOptionsPayload,
   SettingsStatePayload,
   SettingsTab,
-  SidderEvent,
+  SidebarEvent,
   StudyMode,
 } from "@/lib/types";
+import { useVoiceInput } from "@/lib/useVoiceInput";
 
 export function App() {
   const [i18n, setI18n] = useState<Record<string, string>>({});
@@ -60,6 +67,12 @@ export function App() {
   const [messages, setMessages] = useState<ChatItem[]>([]);
   const [promptInput, setPromptInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
+  const [playingClipId, setPlayingClipId] = useState("");
+  const voice = useVoiceInput();
+  const handleNativeRecordStateRef = useRef(voice.handleNativeRecordState);
+  const handleNativeRecordedRef = useRef(voice.handleNativeRecorded);
+  handleNativeRecordStateRef.current = voice.handleNativeRecordState;
+  handleNativeRecordedRef.current = voice.handleNativeRecorded;
 
   const [authState, setAuthState] = useState<AuthStatePayload | null>(null);
   const [authEnvVar, setAuthEnvVar] = useState("");
@@ -157,10 +170,12 @@ export function App() {
         displayText?: string;
         modeId?: string;
         quickActionIndex?: number;
+        audio?: AudioAttachment | null;
       } = {},
     ) => {
       const cleaned = String(text || "").trim();
-      if (!cleaned) return;
+      const audio = opts.audio || null;
+      if (!cleaned && !audio) return;
       if (settingsOpenRef.current) setSettingsOpen(false);
 
       const displayText = String(opts.displayText || "").trim() || cleaned;
@@ -171,7 +186,7 @@ export function App() {
 
       setMessages((prev) => [
         ...prev,
-        { id: userId, kind: "user", text: displayText },
+        { id: userId, kind: "user", text: displayText, ...(audio ? { audio } : {}) },
         createAssistantTurn(assistantId, t("thinkingStatus", "Thinking...")),
       ]);
       setIsStreaming(true);
@@ -182,6 +197,7 @@ export function App() {
         isTemplate: boolean;
         modeId?: string;
         quickActionIndex?: number;
+        audio?: AudioAttachment;
       } = {
         action: "send_prompt",
         text: cleaned,
@@ -189,13 +205,14 @@ export function App() {
       };
       if (opts.modeId) cmd.modeId = opts.modeId;
       if (Number.isInteger(opts.quickActionIndex)) cmd.quickActionIndex = opts.quickActionIndex;
+      if (audio) cmd.audio = audio;
       sendToPython(cmd);
     },
     [t],
   );
 
   useEffect(() => {
-    const handleEvent = (event: SidderEvent) => {
+    const handleEvent = (event: SidebarEvent) => {
       const payload = (event.payload || {}) as Record<string, unknown>;
 
       if (event.type === "bootstrap") {
@@ -364,93 +381,59 @@ export function App() {
       }
 
       if (event.type === "turn_started") {
-        const rawInjected = payload.injectedContext;
-        const injectedContext =
-          rawInjected &&
-          typeof rawInjected === "object" &&
-          Array.isArray((rawInjected as InjectedCardContextPayload).fields) &&
-          (rawInjected as InjectedCardContextPayload).fields.length > 0
-            ? (rawInjected as InjectedCardContextPayload)
-            : undefined;
-        if (typeof payload.userText === "string" && payload.userText) {
-          const text = payload.userText;
-          setMessages((prev) => {
-            const targetId = activeUserMsgIdRef.current;
-            if (targetId && prev.some((it) => it.id === targetId && it.kind === "user")) {
-              return prev.map((it) =>
-                it.id === targetId && it.kind === "user"
-                  ? { ...it, text, ...(injectedContext ? { injectedContext } : {}) }
-                  : it,
-              );
-            }
-            const newId = nextItemId("user");
-            activeUserMsgIdRef.current = newId;
-            return [
-              ...prev,
-              { id: newId, kind: "user", text, ...(injectedContext ? { injectedContext } : {}) },
-            ];
-          });
-        }
+        setMessages((prev) => {
+          const res = applyTurnStartedToMessages(prev, activeUserMsgIdRef.current, payload);
+          activeUserMsgIdRef.current = res.userMsgId;
+          return res.items;
+        });
+        return;
+      }
+
+      if (event.type === "audio_clip") {
+        const p = payload as unknown as AudioClipPayload;
+        if (!p.clipId) return;
+        const targetBefore = p.placement === "after" ? null : activeAssistantTurnIdRef.current;
+        setMessages((prev) => insertBeforeTurn(prev, targetBefore, createAudioClipCard(p)));
+        if (p.autoPlay) setPlayingClipId(p.clipId);
+        return;
+      }
+
+      if (event.type === "audio_playback_state") {
+        setPlayingClipId(Boolean(payload.playing) && typeof payload.clipId === "string" ? payload.clipId : "");
+        return;
+      }
+
+      if (event.type === "audio_record_state") {
+        handleNativeRecordStateRef.current(payload);
+        return;
+      }
+
+      if (event.type === "audio_recorded") {
+        handleNativeRecordedRef.current(payload);
         return;
       }
 
       if (event.type === "permission_request") {
         const req = payload as unknown as PermissionRequestPayload;
         if (!req.requestId) return;
-        const card: ChatItem = {
-          id: nextItemId("perm"),
-          kind: "permission",
-          requestId: req.requestId,
-          title: req.title || "",
-          options: Array.isArray(req.options) ? req.options : [],
-          pending: true,
-          resultText: "",
-        };
-        setMessages((prev) => insertBeforeTurn(prev, activeAssistantTurnIdRef.current, card));
+        setMessages((prev) => insertBeforeTurn(prev, activeAssistantTurnIdRef.current, createPermissionCard(req)));
         return;
       }
 
       if (event.type === "note_patch_proposal") {
         const p = payload as unknown as NotePatchProposalPayload;
         if (!p.proposalId) return;
-        const card: ChatItem = {
-          id: nextItemId("patch"),
-          kind: "note_patch_proposal",
-          proposalId: p.proposalId,
-          noteId: String(p.noteId ?? ""),
-          reason: p.reason || "",
-          fieldPatches: Array.isArray(p.fieldPatches) ? p.fieldPatches : [],
-          addTags: Array.isArray(p.addTags) ? p.addTags : [],
-          status: p.status || "pending",
-          errorText: "",
-          submitting: false,
-        };
         const targetBefore = p.placement === "after" ? null : activeAssistantTurnIdRef.current;
-        setMessages((prev) => insertBeforeTurn(prev, targetBefore, card));
+        setMessages((prev) => insertBeforeTurn(prev, targetBefore, createNotePatchCard(p)));
         return;
       }
 
       if (event.type === "new_card_proposal") {
         const p = payload as unknown as NewCardProposalPayload;
         if (!p.proposalId) return;
-        const rawFields = p.fields && typeof p.fields === "object" ? p.fields : {};
-        const fields: Record<string, string> = {};
-        for (const [k, v] of Object.entries(rawFields)) {
-          fields[k] = String(v ?? "");
-        }
-        const card: ChatItem = {
-          id: nextItemId("newcard"),
-          kind: "new_card_proposal",
-          proposalId: p.proposalId,
-          deckName: p.deckName || "",
-          noteType: p.noteType || "",
-          reason: p.reason || "",
-          fields,
-          status: p.status || "pending",
-          errorText: "",
-          submitting: false,
-        };
-        setMessages((prev) => insertBeforeTurn(prev, activeAssistantTurnIdRef.current, card));
+        setMessages((prev) =>
+          insertBeforeTurn(prev, activeAssistantTurnIdRef.current, createNewCardProposalCard(p)),
+        );
         return;
       }
 
@@ -473,8 +456,9 @@ export function App() {
       if (event.type === "acp_update") {
         const kind = payload.updateType as string;
         const chunkText = (payload.text as string) || "";
+        const hasAudioBlocks = Array.isArray(payload.audioBlocks) && payload.audioBlocks.length > 0;
         if (
-          ((kind === "agent_message_chunk" || kind === "agent_message") && chunkText) ||
+          ((kind === "agent_message_chunk" || kind === "agent_message") && (chunkText || hasAudioBlocks)) ||
           (kind === "agent_thought_chunk" && chunkText) ||
           kind === "tool_call" ||
           kind === "tool_call_update"
@@ -715,12 +699,32 @@ export function App() {
 
         <MessageList
           items={messages}
+          playingClipId={playingClipId}
           t={t}
           onRespondPermission={handleRespondPermission}
           onApplyNotePatch={handleApplyNotePatch}
           onDismissNotePatch={handleDismissNotePatch}
           onApplyNewCard={handleApplyNewCard}
           onDismissNewCard={handleDismissNewCard}
+          onPlayAudioClip={(item, speed) => {
+            setPlayingClipId(item.clipId);
+            sendToPython({
+              action: "play_audio",
+              clipId: item.clipId,
+              text: item.text,
+              lang: item.lang,
+              speed,
+              mediaFile: item.mediaFile,
+            });
+          }}
+          onPlayMessageAudio={(clipId, text) => {
+            setPlayingClipId(clipId);
+            sendToPython({ action: "play_audio", clipId, text });
+          }}
+          onStopAudio={() => {
+            setPlayingClipId("");
+            sendToPython({ action: "stop_audio" });
+          }}
         />
 
         <QuickActionsDock
@@ -741,14 +745,30 @@ export function App() {
         <Composer
           value={promptInput}
           isStreaming={isStreaming}
+          audioInputSupported={Boolean(
+            sessionOptions &&
+              (!sessionOptions.agentId || sessionOptions.agentId === activeAgentId) &&
+              sessionOptions.capabilities?.audioInput,
+          )}
+          audioCapabilityChecked={Boolean(
+            sessionOptions &&
+              (!sessionOptions.agentId || sessionOptions.agentId === activeAgentId) &&
+              sessionOptions.capabilities?.checked,
+          )}
+          isRecording={voice.isRecording}
+          recordingMs={voice.recordingMs}
+          pendingAudio={voice.pendingAudio}
+          recordError={voice.recordError}
           inputRef={promptInputRef}
           t={t}
           onChange={setPromptInput}
           onSend={() => {
             const value = promptInput;
-            if (!value.trim()) return;
+            const audio = voice.pendingAudio;
+            if (!value.trim() && !audio) return;
             setPromptInput("");
-            dispatchPrompt(value);
+            voice.clearPendingAudio();
+            dispatchPrompt(value, { audio });
           }}
           onCancel={() => {
             setMessages((prev) =>
@@ -761,9 +781,21 @@ export function App() {
             activeUserMsgIdRef.current = null;
             setMessages([]);
             setIsStreaming(false);
+            setPlayingClipId("");
+            voice.cancelRecording();
+            voice.clearPendingAudio();
+            sendToPython({ action: "stop_audio" });
             sendToPython({ action: "reset_session" });
             promptInputRef.current?.focus();
           }}
+          onStartVoice={() => {
+            void voice.startRecording();
+          }}
+          onStopVoice={() => {
+            void voice.stopRecording();
+          }}
+          onCancelVoice={voice.cancelRecording}
+          onClearAudio={voice.clearPendingAudio}
         />
       </div>
 

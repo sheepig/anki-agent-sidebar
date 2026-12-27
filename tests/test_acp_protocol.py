@@ -9,8 +9,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from anki_agent_sidder.acp.client import AcpClient
-from anki_agent_sidder.acp.protocol import (
+from anki_agent_sidebar.acp.client import AcpClient
+from anki_agent_sidebar.acp.protocol import (
     ACP_PROTOCOL_VERSION,
     SessionUpdate,
     build_request,

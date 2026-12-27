@@ -6,7 +6,7 @@ import sys
 import types
 from typing import Any
 
-from anki_agent_sidder.addon import (
+from anki_agent_sidebar.addon import (
     TOOLBAR_TOGGLE_CMD,
     TOOLBAR_TOGGLE_ID,
     TOOLBAR_TOGGLE_LABEL,
@@ -99,7 +99,7 @@ def test_install_adds_top_toolbar_toggle_and_does_not_touch_tools_menu(monkeypat
         form=types.SimpleNamespace(menuTools=menu_tools),
     )
 
-    controller = AddonController(mw, "anki_agent_sidder")
+    controller = AddonController(mw, "anki_agent_sidebar")
     controller.install()
 
     assert menu_tools.actions == []
@@ -115,7 +115,7 @@ def test_install_adds_top_toolbar_toggle_and_does_not_touch_tools_menu(monkeypat
         {
             "cmd": TOOLBAR_TOGGLE_CMD,
             "label": TOOLBAR_TOGGLE_LABEL,
-            "tip": "Toggle Agent Sidder (ACP)",
+            "tip": "Toggle Agent Sidebar (ACP)",
             "id": TOOLBAR_TOGGLE_ID,
         }
     ]

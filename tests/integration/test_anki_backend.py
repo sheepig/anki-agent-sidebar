@@ -16,12 +16,12 @@ try:
 except ImportError:
     HAS_ANKI = False
 
-from anki_agent_sidder.anki_bridge.context import (
+from anki_agent_sidebar.anki_bridge.context import (
     extract_snapshot_from_anki_card,
     list_relevant_note_type_fields,
     render_card_template,
 )
-from anki_agent_sidder.anki_bridge.mutations import (
+from anki_agent_sidebar.anki_bridge.mutations import (
     NoteFieldPatch,
     NotePatchProposal,
     compute_patched_field_value,

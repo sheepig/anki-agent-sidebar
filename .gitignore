@@ -16,8 +16,8 @@ build/
 .anki_preview/
 
 # Anki runtime artifacts inside addon dir
-src/anki_agent_sidder/meta.json
-src/anki_agent_sidder/user_files/
+src/anki_agent_sidebar/meta.json
+src/anki_agent_sidebar/user_files/
 
 # OS & editors
 .DS_Store

@@ -20,7 +20,7 @@ def _copy_addon(addon_src: Path, addon_dst: Path, test_config: dict) -> None:
         ignore=shutil.ignore_patterns("__pycache__", "*.pyc", "meta.json", "user_files", ".DS_Store"),
     )
     meta = {
-        "name": "Anki Agent Sidder (ACP)",
+        "name": "Anki Agent Sidebar (ACP)",
         "mod": 1,
         "config": test_config,
     }
@@ -112,7 +112,7 @@ def main() -> int:
         ],
     }
 
-    _copy_addon(args.addon_src, addons_dir / "anki_agent_sidder", test_config)
+    _copy_addon(args.addon_src, addons_dir / "anki_agent_sidebar", test_config)
     deck_id = _seed_profile_and_collection(args.base_dir, args.profile_name, args.deck_name)
 
     import aqt

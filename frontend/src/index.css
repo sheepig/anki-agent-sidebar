@@ -120,7 +120,7 @@ body.nightMode {
 }
 
 /* Override Anki's unlayered webview.css button/form chrome inside our sidebar */
-#sidder-app {
+#sidebar-app {
   display: flex;
   flex-direction: column;
   height: 100vh;
@@ -130,22 +130,22 @@ body.nightMode {
   color: var(--foreground);
 }
 
-#sidder-app [hidden],
+#sidebar-app [hidden],
 #card-var-picker[hidden] {
   display: none !important;
 }
 
-#sidder-app button {
+#sidebar-app button {
   margin: 0;
   box-shadow: none !important;
   -webkit-appearance: none;
   appearance: none;
 }
 
-#sidder-app input[type="text"],
-#sidder-app input[type="password"],
-#sidder-app textarea,
-#sidder-app select {
+#sidebar-app input[type="text"],
+#sidebar-app input[type="password"],
+#sidebar-app textarea,
+#sidebar-app select {
   margin: 0;
   box-shadow: none;
 }

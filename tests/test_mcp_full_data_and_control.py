@@ -13,10 +13,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 from anki.collection import Collection
 from anki.scheduler.v3 import CardAnswer
 
-from anki_agent_sidder.addon import AddonController
-from anki_agent_sidder.anki_bridge.context import extract_snapshot_from_anki_card, strip_html
-from anki_agent_sidder.mcp.server import AnkiMcpServer
-from anki_agent_sidder.mcp_handlers import execute_anki_mcp_tool
+from anki_agent_sidebar.addon import AddonController
+from anki_agent_sidebar.anki_bridge.context import extract_snapshot_from_anki_card, strip_html
+from anki_agent_sidebar.mcp.server import AnkiMcpServer
+from anki_agent_sidebar.mcp_handlers import execute_anki_mcp_tool
 
 
 class _FakeAddonManager:
@@ -24,7 +24,7 @@ class _FakeAddonManager:
         self.config = dict(config or {})
 
     def addonFromModule(self, module_name: str) -> str:
-        return "anki_agent_sidder"
+        return "anki_agent_sidebar"
 
     def getConfig(self, module_name: str) -> dict[str, Any]:
         return json.loads(json.dumps(self.config))
@@ -157,7 +157,7 @@ def test_full_read_tools_and_study_history(tmp_path: Path) -> None:
             reviewer=reviewer,
             state="review",
         )
-        controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+        controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
         dock = _RecordingDock()
         controller._dock = dock  # type: ignore[assignment]
         controller._current_snapshot = extract_snapshot_from_anki_card(c1_refreshed, phase="question")
@@ -292,7 +292,7 @@ def test_reviewer_flip_answer_card_state_and_delete_with_undo(tmp_path: Path) ->
             state="review",
             moveToState=lambda st: moved_states.append(st),
         )
-        controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+        controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
         dock = _RecordingDock()
         controller._dock = dock  # type: ignore[assignment]
         controller._current_snapshot = extract_snapshot_from_anki_card(c1, phase="question")
@@ -426,9 +426,9 @@ def test_reviewer_flip_answer_card_state_and_delete_with_undo(tmp_path: Path) ->
 
 
 def test_per_method_mcp_tool_settings_toggle_and_enforcement(tmp_path: Path) -> None:
-    from anki_agent_sidder.i18n import SUPPORTED_LANGUAGES
-    from anki_agent_sidder.mcp.tool_l10n import MCP_TOOL_DESCRIPTIONS
-    from anki_agent_sidder.mcp.tools import ANKI_MCP_TOOL_NAMES
+    from anki_agent_sidebar.i18n import SUPPORTED_LANGUAGES
+    from anki_agent_sidebar.mcp.tool_l10n import MCP_TOOL_DESCRIPTIONS
+    from anki_agent_sidebar.mcp.tools import ANKI_MCP_TOOL_NAMES
 
     # All supported UI languages must cover every built-in MCP tool description
     for lang in SUPPORTED_LANGUAGES:
@@ -453,7 +453,7 @@ def test_per_method_mcp_tool_settings_toggle_and_enforcement(tmp_path: Path) -> 
             reviewer=reviewer,
             state="review",
         )
-        controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+        controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
         dock = _RecordingDock()
         controller._dock = dock  # type: ignore[assignment]
         controller._current_snapshot = extract_snapshot_from_anki_card(card, phase="question")
@@ -529,7 +529,7 @@ def test_read_mcp_tools_use_background_query_op_when_available(
     monkeypatch: Any,
 ) -> None:
     import threading
-    from anki_agent_sidder import mcp_handlers
+    from anki_agent_sidebar import mcp_handlers
 
     col = Collection(str(tmp_path / "collection.anki2"))
     try:
@@ -585,7 +585,7 @@ def test_read_mcp_tools_use_background_query_op_when_available(
             state="review",
             taskman=_ImmediateTaskman(),
         )
-        controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+        controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
         controller._current_snapshot = extract_snapshot_from_anki_card(card, phase="question")
         monkeypatch.setattr(mcp_handlers, "_resolve_query_op_class", lambda _mw: _FakeQueryOp)
 

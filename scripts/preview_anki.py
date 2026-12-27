@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidder"
+ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidebar"
 MOCK_AGENT = REPO_ROOT / "tests" / "e2e" / "mock_acp_agent.py"
 DEFAULT_PREVIEW_DIR = REPO_ROOT / ".anki_preview"
 
@@ -38,7 +38,7 @@ def _ensure_preview_environment(
     addons_dir.mkdir(parents=True, exist_ok=True)
 
     # Symlink addon source directly so local edits apply immediately on restart.
-    addon_dst = addons_dir / "anki_agent_sidder"
+    addon_dst = addons_dir / "anki_agent_sidebar"
     if addon_dst.is_symlink() or addon_dst.exists():
         if addon_dst.is_symlink():
             addon_dst.unlink()
@@ -63,7 +63,7 @@ def _ensure_preview_environment(
     global_md = preview_dir / "global_AGENTS.md"
     if not global_md.exists():
         global_md.write_text(
-            "# Global AGENTS.md\n\nYou are an Anki study companion inside Anki Agent Sidder.\n",
+            "# Global AGENTS.md\n\nYou are an Anki study companion inside Anki Agent Sidebar.\n",
             encoding="utf-8",
         )
 
@@ -95,7 +95,7 @@ def _ensure_preview_environment(
     }
     meta_path = addon_dst / "meta.json"
     meta_path.write_text(
-        json.dumps({"name": "Anki Agent Sidder (ACP)", "mod": 1, "config": preview_config}, indent=2),
+        json.dumps({"name": "Anki Agent Sidebar (ACP)", "mod": 1, "config": preview_config}, indent=2),
         encoding="utf-8",
     )
 
@@ -154,7 +154,7 @@ def _ensure_preview_environment(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Launch an isolated Anki Desktop window to preview Anki Agent Sidder."
+        description="Launch an isolated Anki Desktop window to preview Anki Agent Sidebar."
     )
     parser.add_argument(
         "--preview-dir",
@@ -190,7 +190,7 @@ def main() -> int:
     )
     args = parser.parse_args()
 
-    os.environ["ANKI_SINGLE_INSTANCE_KEY"] = f"anki-sidder-preview-{os.getpid()}"
+    os.environ["ANKI_SINGLE_INSTANCE_KEY"] = f"anki-sidebar-preview-{os.getpid()}"
     os.environ["QTWEBENGINE_REMOTE_DEBUGGING"] = str(args.port)
     os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = f"--remote-allow-origins=http://localhost:{args.port}"
 

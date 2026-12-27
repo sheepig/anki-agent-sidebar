@@ -14,8 +14,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from anki.collection import Collection
 
-from anki_agent_sidder.addon import AddonController
-from anki_agent_sidder.anki_bridge.context import extract_snapshot_from_anki_card
+from anki_agent_sidebar.addon import AddonController
+from anki_agent_sidebar.anki_bridge.context import extract_snapshot_from_anki_card
 
 
 class _FakeAddonManager:
@@ -23,7 +23,7 @@ class _FakeAddonManager:
         self.config = dict(config or {})
 
     def addonFromModule(self, module_name: str) -> str:
-        return "anki_agent_sidder"
+        return "anki_agent_sidebar"
 
     def getConfig(self, module_name: str) -> dict[str, Any]:
         return json.loads(json.dumps(self.config))
@@ -86,13 +86,13 @@ def test_embedded_mcp_jsonrpc_tools_and_real_anki_note_update_with_undo(tmp_path
             reviewer=types.SimpleNamespace(card=card, state="question"),
             state="review",
         )
-        controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+        controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
         dock = _RecordingDock()
         controller._dock = dock  # type: ignore[assignment]
         controller._current_snapshot = extract_snapshot_from_anki_card(card, phase="question")
 
-        from anki_agent_sidder.mcp.server import AnkiMcpServer
-        from anki_agent_sidder.mcp_handlers import execute_anki_mcp_tool
+        from anki_agent_sidebar.mcp.server import AnkiMcpServer
+        from anki_agent_sidebar.mcp_handlers import execute_anki_mcp_tool
 
         server = AnkiMcpServer(lambda name, args: execute_anki_mcp_tool(controller, name, args))
 
@@ -104,7 +104,7 @@ def test_embedded_mcp_jsonrpc_tools_and_real_anki_note_update_with_undo(tmp_path
         init_resp = server.handle_jsonrpc(
             {"jsonrpc": "2.0", "id": 2, "method": "initialize", "params": {"protocolVersion": "2025-03-26"}}
         )
-        assert init_resp is not None and init_resp["result"]["serverInfo"]["name"] == "anki-agent-sidder"
+        assert init_resp is not None and init_resp["result"]["serverInfo"]["name"] == "anki-agent-sidebar"
 
         assert server.handle_jsonrpc({"jsonrpc": "2.0", "method": "notifications/initialized"}) is None
 
@@ -214,7 +214,7 @@ def test_embedded_mcp_http_transport_and_bearer_auth(tmp_path: Path) -> None:
     import pytest
 
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager())
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     try:
         specs = controller._ensure_mcp_servers()
         assert len(specs) == 1
@@ -255,7 +255,7 @@ def test_embedded_mcp_http_transport_and_bearer_auth(tmp_path: Path) -> None:
 def test_extract_anki_patch_blocks_and_single_turn_controller_apply(tmp_path: Path) -> None:
     import time
 
-    from anki_agent_sidder.anki_bridge.mutations import extract_anki_patch_blocks
+    from anki_agent_sidebar.anki_bridge.mutations import extract_anki_patch_blocks
 
     # 1. Parser extracts valid single/list blocks and leaves invalid/other fences intact
     raw_reply = (
@@ -380,7 +380,7 @@ for line in sys.stdin:
             reviewer=types.SimpleNamespace(card=card, state="question"),
             state="review",
         )
-        controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+        controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
         dock = _RecordingDock()
         controller._dock = dock  # type: ignore[assignment]
         controller._current_snapshot = extract_snapshot_from_anki_card(card, phase="question")

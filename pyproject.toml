@@ -3,7 +3,7 @@ requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "anki-agent-sidder-addon"
+name = "anki-agent-sidebar"
 version = "0.1.0"
 description = "Anki Desktop sidebar add-on integrating popular AI agents via Agent Client Protocol (ACP)."
 readme = "README.md"

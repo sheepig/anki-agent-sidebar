@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from anki_agent_sidder.acp.registry import (
+from anki_agent_sidebar.acp.registry import (
     BUILTIN_AGENTS,
     merge_agent_catalog,
     parse_registry_payload,

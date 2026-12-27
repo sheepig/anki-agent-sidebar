@@ -15,7 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cdp_client import list_cdp_targets, wait_for_target_with_selector, wait_until
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidder"
+ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidebar"
 LAUNCHER = Path(__file__).resolve().parent / "launch_anki_e2e.py"
 MOCK_AGENT = Path(__file__).resolve().parent / "mock_acp_agent.py"
 
@@ -87,25 +87,25 @@ def test_anki_sidebar_full_e2e_journey(tmp_path: Path) -> None:
         _wait_for_cdp(port, proc, timeout=30.0)
 
         with (
-            wait_for_target_with_selector(port, "#sidder-app", timeout=25.0) as sidebar,
+            wait_for_target_with_selector(port, "#sidebar-app", timeout=25.0) as sidebar,
             wait_for_target_with_selector(port, "#ansbut", timeout=25.0) as bottom_bar,
-            wait_for_target_with_selector(port, "#anki_agent_sidder_toggle", timeout=15.0) as top_toolbar,
+            wait_for_target_with_selector(port, "#anki_agent_sidebar_toggle", timeout=15.0) as top_toolbar,
         ):
             # 0. Verify toggle link lives in Anki's top center toolbar right after Sync
-            assert top_toolbar.text_of("#anki_agent_sidder_toggle").strip() == "Agent"
+            assert top_toolbar.text_of("#anki_agent_sidebar_toggle").strip() == "Agent"
             in_center_toolbar = top_toolbar.eval_js(
-                "Boolean(document.querySelector('.toolbar #sync') && document.querySelector('.toolbar #anki_agent_sidder_toggle'))"
+                "Boolean(document.querySelector('.toolbar #sync') && document.querySelector('.toolbar #anki_agent_sidebar_toggle'))"
             )
             assert in_center_toolbar is True
 
             # Click top toolbar toggle to hide and then re-show sidebar
-            top_toolbar.click("#anki_agent_sidder_toggle")
+            top_toolbar.click("#anki_agent_sidebar_toggle")
             wait_until(
                 lambda: sidebar.eval_js("document.visibilityState") == "hidden",
                 timeout=5.0,
                 description="sidebar hidden after top toolbar toggle",
             )
-            top_toolbar.click("#anki_agent_sidder_toggle")
+            top_toolbar.click("#anki_agent_sidebar_toggle")
             wait_until(
                 lambda: sidebar.eval_js("document.visibilityState") == "visible",
                 timeout=5.0,
@@ -410,7 +410,7 @@ def test_anki_sidebar_full_e2e_journey(tmp_path: Path) -> None:
 
             # Background bootstrap (e.g. async agent refresh) must not wipe unsaved edits
             sidebar.fill("#mode-edit-name", "Unsaved E2E Mode Name")
-            sidebar.eval_js("pycmd('sidder:' + JSON.stringify({action: 'refresh_agents'}))")
+            sidebar.eval_js("pycmd('sidebar:' + JSON.stringify({action: 'refresh_agents'}))")
             time.sleep(0.35)
             assert sidebar.eval_js("document.getElementById('mode-edit-name').value") == "Unsaved E2E Mode Name"
 

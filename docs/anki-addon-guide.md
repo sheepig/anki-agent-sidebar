@@ -65,8 +65,8 @@ Anki 启动时会扫描数据目录下的 `addons21/<package_id>/` 文件夹，�
    mw.addonManager.setWebExports(__name__, r"web/.*")
    ```
 2. **加载静态资源**：通过 `/_addons/<addon_pkg>/web/sidebar.js` 与 `sidebar.css` 引用，避免直接暴露本地文件路径。
-3. **JS -> Python**：使用 `AnkiWebView.set_bridge_command(handler, context)`，前端调用 `pycmd("sidder:" + JSON.stringify(payload))`。
-4. **Python -> JS**：必须在 Qt 主线程调用 `webview.eval(f"window.AnkiSidder.onEvent({json.dumps(event)})")` 推送流式 Token 和状态变更。
+3. **JS -> Python**：使用 `AnkiWebView.set_bridge_command(handler, context)`，前端调用 `pycmd("sidebar:" + JSON.stringify(payload))`。
+4. **Python -> JS**：必须在 Qt 主线程调用 `webview.eval(f"window.AnkiSidebar.onEvent({json.dumps(event)})")` 推送流式 Token 和状态变更。
 
 ### 2.4 数据库线程安全与 Undo 规范
 
@@ -91,14 +91,14 @@ Anki 启动时会扫描数据目录下的 `addons21/<package_id>/` 文件夹，�
 # 先预览将要创建的链接路径
 python3.13 scripts/link_addon.py --dry-run
 
-# 创建软链接到 ~/Library/Application Support/Anki2/addons21/anki_agent_sidder
+# 创建软链接到 ~/Library/Application Support/Anki2/addons21/anki_agent_sidebar
 python3.13 scripts/link_addon.py
 
 # 如需卸载软链接
 python3.13 scripts/link_addon.py --unlink
 ```
 
-> 修改 `src/anki_agent_sidder/web/` 下的 JS/CSS 后，在侧边栏触发刷新或 DevTools 重载即可生效；修改 Python 代码后重启 Anki 生效。
+> 修改 `src/anki_agent_sidebar/web/` 下的 JS/CSS 后，在侧边栏触发刷新或 DevTools 重载即可生效；修改 Python 代码后重启 Anki 生效。
 
 ### 3.2 终端启动 Anki + QtWebEngine Chrome DevTools 调试
 
@@ -127,13 +127,13 @@ export QTWEBENGINE_CHROMIUM_FLAGS="--remote-allow-origins=http://localhost:8080"
 - 常用探针示例：
   ```python
   # 查看已加载的本插件控制器与状态
-  pp(getattr(mw, "_anki_agent_sidder", None))
+  pp(getattr(mw, "_anki_agent_sidebar", None))
 
   # 查看当前卡片 ID 与字段
   pp(mw.reviewer.card.note().items() if mw.reviewer and mw.reviewer.card else None)
 
   # 查看当前插件配置
-  pp(mw.addonManager.getConfig("anki_agent_sidder"))
+  pp(mw.addonManager.getConfig("anki_agent_sidebar"))
   ```
 
 ### 3.4 自动化测试体系（单元 / 真实 Anki 后端集成 / 真实 GUI CDP E2E）
@@ -159,7 +159,7 @@ uv pip install --python .venv/bin/python -e ".[dev,e2e]"
 # 仅校验 manifest.json 与 config.json 合法性
 python3.13 scripts/package_addon.py --check-only
 
-# 生成 dist/anki_agent_sidder.ankiaddon
+# 生成 dist/anki_agent_sidebar.ankiaddon
 python3.13 scripts/package_addon.py
 ```
 

@@ -13,7 +13,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: fromRoot("../src/anki_agent_sidder/web"),
+    outDir: fromRoot("../src/anki_agent_sidebar/web"),
     emptyOutDir: true,
     cssCodeSplit: false,
     sourcemap: false,
@@ -22,7 +22,7 @@ export default defineConfig({
       input: fromRoot("./src/main.tsx"),
       output: {
         format: "iife",
-        name: "AnkiSidderApp",
+        name: "AnkiSidebarApp",
         inlineDynamicImports: true,
         entryFileNames: "sidebar.js",
         assetFileNames: (assetInfo) => {

@@ -9,9 +9,9 @@ import types
 from pathlib import Path
 from typing import Any
 
-from anki_agent_sidder.acp import registry
-from anki_agent_sidder.addon import AddonController
-from anki_agent_sidder.i18n import (
+from anki_agent_sidebar.acp import registry
+from anki_agent_sidebar.addon import AddonController
+from anki_agent_sidebar.i18n import (
     BUILTIN_MODE_L10N,
     LANGUAGE_OPTIONS,
     MCP_TOOL_DESCRIPTIONS,
@@ -20,8 +20,8 @@ from anki_agent_sidder.i18n import (
     is_rtl_language,
     resolve_language,
 )
-from anki_agent_sidder.mcp.tools import ANKI_MCP_TOOL_NAMES
-from anki_agent_sidder.modes.schema import BUILTIN_MODE_IDS, QuickAction, load_modes
+from anki_agent_sidebar.mcp.tools import ANKI_MCP_TOOL_NAMES
+from anki_agent_sidebar.modes.schema import BUILTIN_MODE_IDS, QuickAction, load_modes
 
 
 class _FakeAddonManager:
@@ -111,10 +111,10 @@ def test_unselected_agents_never_spawn_processes(tmp_path: Path, monkeypatch: An
         def __init__(self, *args: Any, **kwargs: Any) -> None:
             spawn_calls.append((args, kwargs))
 
-    monkeypatch.setattr("anki_agent_sidder.addon.AcpClient", _FailIfSpawnedClient)
+    monkeypatch.setattr("anki_agent_sidebar.addon.AcpClient", _FailIfSpawnedClient)
 
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager())
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -130,7 +130,7 @@ def test_unselected_agents_never_spawn_processes(tmp_path: Path, monkeypatch: An
 def test_builtin_and_custom_modes_editable_and_resettable(tmp_path: Path) -> None:
     user_files = tmp_path / "user_files"
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager())
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -223,7 +223,7 @@ def test_project_binding_and_prompts_saved_from_ui(tmp_path: Path) -> None:
 
     mgr = _FakeAddonManager()
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -338,7 +338,7 @@ def test_i18n_all_languages_complete_and_switchable(tmp_path: Path) -> None:
 
     mgr = _FakeAddonManager()
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -376,7 +376,7 @@ def test_unavailable_agent_cannot_be_selected_and_install_triggers_action(
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -408,7 +408,7 @@ def test_quick_action_template_send_and_agents_md_uses_acp_system_prompt(
     import sys
     import time
 
-    from anki_agent_sidder.anki_bridge.context import CardContextSnapshot
+    from anki_agent_sidebar.anki_bridge.context import CardContextSnapshot
 
     agent_script = tmp_path / "sysprompt_mock.py"
     agent_script.write_text(
@@ -490,7 +490,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
     controller._current_snapshot = CardContextSnapshot(
@@ -636,7 +636,7 @@ for line in sys.stdin:
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -700,7 +700,7 @@ def test_quick_action_uses_latest_saved_template_and_live_card_fields(
 ) -> None:
     import json
 
-    from anki_agent_sidder.anki_bridge.context import CardContextSnapshot
+    from anki_agent_sidebar.anki_bridge.context import CardContextSnapshot
 
     class _FakeNote(dict):
         def __init__(self, nid: int, fields: dict[str, str]) -> None:
@@ -737,7 +737,7 @@ def test_quick_action_uses_latest_saved_template_and_live_card_fields(
     card1 = _FakeCard(1001, note1, "古い文")
     reviewer = types.SimpleNamespace(card=card1, state="question")
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager(), reviewer=reviewer)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
     controller._current_snapshot = CardContextSnapshot(

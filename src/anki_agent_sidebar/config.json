@@ -1,0 +1,68 @@
+{
+  "language": "auto",
+  "default_agent_id": "claude-code",
+  "default_mode_id": "tutor",
+  "dock_area": "right",
+  "auto_open_on_review": false,
+  "sync_card_context": true,
+  "card_context_injection": {
+    "enabled": false,
+    "fields": []
+  },
+  "session_scope": "per_deck",
+  "registry_url": "https://cdn.agentclientprotocol.com/registry/v1/latest/registry.json",
+  "auto_sync_registry": true,
+  "session_rollover": {
+    "enabled": true,
+    "default_context_window_tokens": 128000,
+    "rollover_threshold_ratio": 0.8,
+    "model_context_windows": {
+      "claude-": 200000,
+      "gpt-5": 272000,
+      "gpt-4.1": 1000000,
+      "o3": 200000,
+      "o4-mini": 200000,
+      "gemini-": 1000000,
+      "deepseek-": 128000,
+      "qwen": 256000,
+      "kimi-": 256000
+    }
+  },
+  "workspace_binding": {
+    "binding_strategy": "per_deck",
+    "default_projects_root": "",
+    "inherit_parent_deck_binding": true,
+    "auto_create_deck_dir": true,
+    "deck_bindings": {},
+    "global_agents_md_path": "",
+    "load_project_agents_md": true
+  },
+  "permissions": {
+    "auto_allow_all_tools": true,
+    "auto_allow_read_tools": true,
+    "allow_fs_read": false,
+    "allow_fs_write": false,
+    "allow_project_fs_read": true,
+    "allow_project_fs_write": false,
+    "allow_terminal": true,
+    "require_confirm_note_write": true,
+    "mcp_tools": {
+      "get_current_card": true,
+      "get_card_or_note": true,
+      "search_cards": true,
+      "search_notes": true,
+      "list_decks": true,
+      "list_note_types": true,
+      "get_study_history": true,
+      "reviewer_action": true,
+      "play_audio": true,
+      "update_card_state": true,
+      "propose_note_patch": true,
+      "propose_new_card": true,
+      "add_tags": true,
+      "delete_notes": true
+    }
+  },
+  "custom_agents": [],
+  "custom_modes": []
+}

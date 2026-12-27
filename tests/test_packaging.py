@@ -9,7 +9,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidder"
+ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidebar"
 SCRIPT_PATH = REPO_ROOT / "scripts" / "package_addon.py"
 
 _spec = importlib.util.spec_from_file_location("package_addon", SCRIPT_PATH)
@@ -21,7 +21,7 @@ _spec.loader.exec_module(package_addon)
 class TestPackaging(unittest.TestCase):
     def test_manifest_and_config_valid(self) -> None:
         manifest = package_addon.validate_addon_dir(ADDON_SRC)
-        self.assertEqual(manifest["package"], "anki_agent_sidder")
+        self.assertEqual(manifest["package"], "anki_agent_sidebar")
 
     def test_build_ankiaddon_archive_contents(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
@@ -34,7 +34,7 @@ class TestPackaging(unittest.TestCase):
             self.assertIn("manifest.json", names)
             self.assertIn("config.json", names)
             self.assertIn("web/sidebar.js", names)
-            from anki_agent_sidder.i18n import SUPPORTED_LANGUAGES
+            from anki_agent_sidebar.i18n import SUPPORTED_LANGUAGES
 
             for lang in SUPPORTED_LANGUAGES:
                 self.assertIn(f"locales/{lang}.json", names)

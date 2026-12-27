@@ -10,17 +10,17 @@ import types
 from pathlib import Path
 from typing import Any
 
-from anki_agent_sidder.acp.auth import (
+from anki_agent_sidebar.acp.auth import (
     AUTH_REQUIRED_ERROR_CODE,
     AgentCredentialsStore,
     detect_agent_auth_status,
     is_auth_required_error,
     parse_auth_methods,
 )
-from anki_agent_sidder.acp.client import AcpClient
-from anki_agent_sidder.acp.protocol import JsonRpcError
-from anki_agent_sidder.acp.registry import AgentSpec
-from anki_agent_sidder.addon import AddonController
+from anki_agent_sidebar.acp.client import AcpClient
+from anki_agent_sidebar.acp.protocol import JsonRpcError
+from anki_agent_sidebar.acp.registry import AgentSpec
+from anki_agent_sidebar.addon import AddonController
 
 MOCK_AUTH_AGENT_SCRIPT = r"""
 import json, os, sys
@@ -199,7 +199,7 @@ def test_controller_intercepts_32000_authenticates_and_resumes_prompt(tmp_path: 
         }
     )
     mw = types.SimpleNamespace(addonManager=mgr)
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -262,11 +262,11 @@ def test_terminal_auth_and_credentials_store(tmp_path: Path, monkeypatch: Any) -
 
     launched: list[list[str]] = []
     monkeypatch.setattr(
-        "anki_agent_sidder.addon.launch_terminal_login",
+        "anki_agent_sidebar.addon.launch_terminal_login",
         lambda argv, **kwargs: (launched.append(argv) or (True, " ".join(argv))),
     )
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager({"default_agent_id": "codex"}))
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
     controller._agent_auth_methods["codex"] = parsed
@@ -380,8 +380,8 @@ def test_magpie_detection_offline_then_connected_on_refresh(tmp_path: Path, monk
 
     # Verify controller transitions from magpie_offline -> magpie_connected on refresh_auth
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: fake_home))
-    monkeypatch.setattr("anki_agent_sidder.acp.auth.is_local_gateway_reachable", _fake_probe)
-    monkeypatch.setattr("anki_agent_sidder.acp.runtime.is_local_gateway_reachable", _fake_probe)
+    monkeypatch.setattr("anki_agent_sidebar.acp.auth.is_local_gateway_reachable", _fake_probe)
+    monkeypatch.setattr("anki_agent_sidebar.acp.runtime.is_local_gateway_reachable", _fake_probe)
     mw = types.SimpleNamespace(
         addonManager=_FakeAddonManager(
             {
@@ -392,7 +392,7 @@ def test_magpie_detection_offline_then_connected_on_refresh(tmp_path: Path, monk
             }
         )
     )
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=tmp_path / "user_files")
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=tmp_path / "user_files")
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 

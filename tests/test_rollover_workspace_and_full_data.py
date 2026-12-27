@@ -9,16 +9,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from anki_agent_sidder.acp.rollover import SessionContextTracker, estimate_tokens
-from anki_agent_sidder.anki_bridge.context import (
+from anki_agent_sidebar.acp.rollover import SessionContextTracker, estimate_tokens
+from anki_agent_sidebar.anki_bridge.context import (
     CardContextSnapshot,
     build_card_variable_entries,
     compose_agent_prompt,
     extract_media_refs,
     render_card_template,
 )
-from anki_agent_sidder.config import WorkspaceBindingConfig, merge_config
-from anki_agent_sidder.workspace import (
+from anki_agent_sidebar.config import WorkspaceBindingConfig, merge_config
+from anki_agent_sidebar.workspace import (
     ResolvedWorkspace,
     resolve_workspace_for_deck,
     sanitize_deck_slug,

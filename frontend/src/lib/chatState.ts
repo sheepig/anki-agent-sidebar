@@ -2,7 +2,15 @@ import type { ModeEditorForm } from "@/components/SettingsModesPanel";
 import { normalizeQuickActions } from "@/lib/template";
 import type {
   AssistantTurnItem,
+  AudioAttachment,
+  AudioBlock,
+  AudioClipItem,
+  AudioClipPayload,
   ChatItem,
+  InjectedCardContextPayload,
+  NewCardProposalPayload,
+  NotePatchProposalPayload,
+  PermissionRequestPayload,
   StudyMode,
   ToolCallItem,
   TranslateFn,
@@ -24,6 +32,7 @@ export function createAssistantTurn(id: string, statusText: string): AssistantTu
     thoughtText: "",
     tools: [],
     bodyMarkdown: "",
+    audioBlocks: [],
     mutedNotice: "",
     hasReplyText: false,
   };
@@ -102,12 +111,16 @@ export function applyAcpUpdateToMessages(
   const items = list.map((it) => {
     if (it.id !== turnId || it.kind !== "assistant") return it;
     if (kind === "agent_message_chunk" || kind === "agent_message") {
+      const incomingAudio = Array.isArray(payload.audioBlocks)
+        ? (payload.audioBlocks as AudioBlock[]).filter((b) => b && typeof b.data === "string" && b.data)
+        : [];
       return {
         ...it,
         pending: false,
         statusText: "",
         bodyMarkdown: it.bodyMarkdown + chunkText,
-        hasReplyText: true,
+        audioBlocks: incomingAudio.length > 0 ? [...it.audioBlocks, ...incomingAudio] : it.audioBlocks,
+        hasReplyText: it.hasReplyText || Boolean(chunkText) || incomingAudio.length > 0,
       };
     }
     if (kind === "agent_thought_chunk") {
@@ -165,7 +178,15 @@ export function applyTurnDoneToMessages(
       continue;
     }
     let bodyMarkdown = it.bodyMarkdown;
+    let audioBlocks = it.audioBlocks;
     let hasReplyText = it.hasReplyText;
+    const fallbackAudio = Array.isArray(payload.fallbackAudio)
+      ? (payload.fallbackAudio as AudioBlock[]).filter((b) => b && typeof b.data === "string" && b.data)
+      : [];
+    if (fallbackAudio.length > 0 && audioBlocks.length === 0) {
+      audioBlocks = fallbackAudio;
+      hasReplyText = true;
+    }
     if (typeof payload.cleanedText === "string") {
       const cleaned = payload.cleanedText.trim();
       if (cleaned) {
@@ -173,7 +194,7 @@ export function applyTurnDoneToMessages(
         hasReplyText = true;
       } else {
         bodyMarkdown = "";
-        hasReplyText = false;
+        hasReplyText = audioBlocks.length > 0;
       }
     } else if (!hasReplyText && typeof payload.fallbackText === "string" && payload.fallbackText) {
       bodyMarkdown = payload.fallbackText;
@@ -198,6 +219,7 @@ export function applyTurnDoneToMessages(
         pending: false,
         statusText: "",
         bodyMarkdown: "",
+        audioBlocks: [],
         mutedNotice: notice,
         hasReplyText: false,
       });
@@ -209,6 +231,7 @@ export function applyTurnDoneToMessages(
       pending: false,
       statusText: "",
       bodyMarkdown,
+      audioBlocks,
       hasReplyText: true,
     });
   }
@@ -236,4 +259,116 @@ export function applyTurnErrorToMessages(
   }
   next.push({ id: nextItemId("err"), kind: "error", text: errorMessage });
   return next;
+}
+
+export function applyTurnStartedToMessages(
+  prev: ChatItem[],
+  activeUserMsgId: string | null,
+  payload: Record<string, unknown>,
+): { items: ChatItem[]; userMsgId: string | null } {
+  const rawInjected = payload.injectedContext;
+  const injectedContext =
+    rawInjected &&
+    typeof rawInjected === "object" &&
+    Array.isArray((rawInjected as InjectedCardContextPayload).fields) &&
+    (rawInjected as InjectedCardContextPayload).fields.length > 0
+      ? (rawInjected as InjectedCardContextPayload)
+      : undefined;
+  const rawAudio = payload.userAudio as AudioAttachment | undefined;
+  const userAudio = rawAudio && typeof rawAudio.data === "string" && rawAudio.data ? rawAudio : undefined;
+  const hasText = typeof payload.userText === "string" && Boolean(payload.userText);
+  if (!hasText && !userAudio) {
+    return { items: prev, userMsgId: activeUserMsgId };
+  }
+  const text = typeof payload.userText === "string" ? payload.userText : "";
+  if (activeUserMsgId && prev.some((it) => it.id === activeUserMsgId && it.kind === "user")) {
+    return {
+      userMsgId: activeUserMsgId,
+      items: prev.map((it) =>
+        it.id === activeUserMsgId && it.kind === "user"
+          ? {
+              ...it,
+              text,
+              ...(injectedContext ? { injectedContext } : {}),
+              ...(userAudio ? { audio: userAudio } : {}),
+            }
+          : it,
+      ),
+    };
+  }
+  const newId = nextItemId("user");
+  return {
+    userMsgId: newId,
+    items: [
+      ...prev,
+      {
+        id: newId,
+        kind: "user",
+        text,
+        ...(injectedContext ? { injectedContext } : {}),
+        ...(userAudio ? { audio: userAudio } : {}),
+      },
+    ],
+  };
+}
+
+export function createAudioClipCard(p: AudioClipPayload): AudioClipItem {
+  return {
+    id: nextItemId("audio"),
+    kind: "audio_clip",
+    clipId: p.clipId,
+    label: p.label || "",
+    text: p.text || "",
+    lang: p.lang || "",
+    speed: typeof p.speed === "number" ? p.speed : 1.0,
+    mediaFile: p.mediaFile || "",
+    hideTranscript: Boolean(p.hideTranscript),
+  };
+}
+
+export function createPermissionCard(req: PermissionRequestPayload): ChatItem {
+  return {
+    id: nextItemId("perm"),
+    kind: "permission",
+    requestId: req.requestId,
+    title: req.title || "",
+    options: Array.isArray(req.options) ? req.options : [],
+    pending: true,
+    resultText: "",
+  };
+}
+
+export function createNotePatchCard(p: NotePatchProposalPayload): ChatItem {
+  return {
+    id: nextItemId("patch"),
+    kind: "note_patch_proposal",
+    proposalId: p.proposalId,
+    noteId: String(p.noteId ?? ""),
+    reason: p.reason || "",
+    fieldPatches: Array.isArray(p.fieldPatches) ? p.fieldPatches : [],
+    addTags: Array.isArray(p.addTags) ? p.addTags : [],
+    status: p.status || "pending",
+    errorText: "",
+    submitting: false,
+  };
+}
+
+export function createNewCardProposalCard(p: NewCardProposalPayload): ChatItem {
+  const rawFields = p.fields && typeof p.fields === "object" ? p.fields : {};
+  const fields: Record<string, string> = {};
+  for (const [k, v] of Object.entries(rawFields)) {
+    fields[k] = String(v ?? "");
+  }
+  return {
+    id: nextItemId("newcard"),
+    kind: "new_card_proposal",
+    proposalId: p.proposalId,
+    deckName: p.deckName || "",
+    noteType: p.noteType || "",
+    reason: p.reason || "",
+    fields,
+    status: p.status || "pending",
+    errorText: "",
+    submitting: false,
+  };
 }

@@ -9,8 +9,8 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidder"
-DEFAULT_OUT = REPO_ROOT / "dist" / "anki_agent_sidder.ankiaddon"
+ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidebar"
+DEFAULT_OUT = REPO_ROOT / "dist" / "anki_agent_sidebar.ankiaddon"
 
 EXCLUDED_DIRS = {"__pycache__", "user_files", ".pytest_cache", ".mypy_cache"}
 EXCLUDED_FILES = {"meta.json", ".DS_Store", "Thumbs.db"}

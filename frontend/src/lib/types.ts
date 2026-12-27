@@ -72,12 +72,42 @@ export interface SessionOptionControl {
   options?: SessionOptionChoice[];
 }
 
+export interface AgentCapabilities {
+  checked?: boolean;
+  audioInput?: boolean;
+  imageInput?: boolean;
+}
+
 export interface SessionOptionsPayload {
   agentId?: string;
   loading?: boolean;
   updating?: boolean;
   model?: SessionOptionControl | null;
   thoughtLevel?: SessionOptionControl | null;
+  capabilities?: AgentCapabilities | null;
+}
+
+export interface AudioAttachment {
+  data: string;
+  mimeType: string;
+  durationMs?: number;
+}
+
+export interface AudioBlock {
+  mimeType: string;
+  data: string;
+}
+
+export interface AudioClipPayload {
+  clipId: string;
+  label?: string;
+  text?: string;
+  lang?: string;
+  speed?: number;
+  mediaFile?: string;
+  hideTranscript?: boolean;
+  autoPlay?: boolean;
+  placement?: "before" | "after" | string;
 }
 
 export interface AuthMethodInfo {
@@ -199,6 +229,7 @@ export interface UserMessageItem {
   kind: "user";
   text: string;
   injectedContext?: InjectedCardContextPayload | null;
+  audio?: AudioAttachment | null;
 }
 
 export interface SystemMessageItem {
@@ -221,8 +252,21 @@ export interface AssistantTurnItem {
   thoughtText: string;
   tools: ToolCallItem[];
   bodyMarkdown: string;
+  audioBlocks: AudioBlock[];
   mutedNotice: string;
   hasReplyText: boolean;
+}
+
+export interface AudioClipItem {
+  id: string;
+  kind: "audio_clip";
+  clipId: string;
+  label: string;
+  text: string;
+  lang: string;
+  speed: number;
+  mediaFile: string;
+  hideTranscript: boolean;
 }
 
 export interface PermissionCardItem {
@@ -266,13 +310,14 @@ export type ChatItem =
   | SystemMessageItem
   | ErrorMessageItem
   | AssistantTurnItem
+  | AudioClipItem
   | PermissionCardItem
   | NotePatchProposalItem
   | NewCardProposalItem;
 
 export type SettingsTab = "project" | "prompts" | "modes";
 
-export interface SidderEvent {
+export interface SidebarEvent {
   type: string;
   payload?: Record<string, unknown>;
 }
@@ -292,7 +337,26 @@ export type FrontendCommand =
   | { action: "retry_after_auth" }
   | { action: "reset_session" }
   | { action: "cancel_prompt" }
-  | { action: "send_prompt"; text: string; isTemplate: boolean; modeId?: string; quickActionIndex?: number }
+  | {
+      action: "send_prompt";
+      text: string;
+      isTemplate: boolean;
+      modeId?: string;
+      quickActionIndex?: number;
+      audio?: AudioAttachment;
+    }
+  | {
+      action: "play_audio";
+      clipId?: string;
+      text?: string;
+      lang?: string;
+      speed?: number;
+      mediaFile?: string;
+    }
+  | { action: "stop_audio" }
+  | { action: "start_audio_record" }
+  | { action: "stop_audio_record" }
+  | { action: "cancel_audio_record" }
   | { action: "respond_permission"; requestId: string; optionId: string; cancelled: boolean }
   | { action: "apply_note_patch"; proposalId: string }
   | { action: "dismiss_note_patch"; proposalId: string }

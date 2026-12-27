@@ -1,6 +1,6 @@
-# AGENTS.md — Anki Agent Sidder (ACP)
+# AGENTS.md — Anki Agent Sidebar (ACP)
 
-本文件为本仓库（`anki-agent-sidder-addon`）的项目级工程规范与 Agent 协作指南。
+本文件为本仓库（`anki-agent-sidebar`）的项目级工程规范与 Agent 协作指南。
 
 ## 1. 项目目标
 
@@ -13,7 +13,7 @@
 ## 2. 架构与工程铁律
 
 ### 2.1 运行时零 C 扩展依赖（Anki 插件核心约束）
-- `src/anki_agent_sidder/` 下的运行时 Python 代码**只允许使用 Python 标准库**和 Anki 宿主自带模块（`aqt`、`anki`）。
+- `src/anki_agent_sidebar/` 下的运行时 Python 代码**只允许使用 Python 标准库**和 Anki 宿主自带模块（`aqt`、`anki`）。
 - 禁止在插件运行时引入带 C/Rust 原生扩展的第三方包（如 `pydantic-core`、`cryptography`、`lxml` 等），避免在 macOS/Windows/Linux 及 Anki Python 3.9–3.13 间出现 ABI 崩溃。
 - `aqt` 和 `anki` 的导入必须延迟或做安全隔离，确保核心逻辑（`acp/`、`modes/`、`anki_bridge/context.py`、`anki_bridge/mutations.py`、`mcp/`）能够在脱离 Anki GUI 的普通 Python 环境下直接通过单元测试。
 
@@ -35,14 +35,14 @@
 - 会话上下文窗口监控由 `session_rollover` 控制，按当前模型上下文窗口大小估算占用，接近上限时自动调用 `session/new` 开启全新对话。
 
 ### 2.4 用户数据与项目绑定边界
-- 默认配置写在 `src/anki_agent_sidder/config.json`，配置说明写在 `config.md`；运行期修改通过 `mw.addonManager.getConfig` / `writeConfig` 读写（Anki 自动存至 `meta.json`）。
+- 默认配置写在 `src/anki_agent_sidebar/config.json`，配置说明写在 `config.md`；运行期修改通过 `mw.addonManager.getConfig` / `writeConfig` 读写（Anki 自动存至 `meta.json`）。
 - 会话历史 SQLite、ACP Registry 缓存、用户自定义学习模式 JSON、默认卡组绑定项目目录（`user_files/projects/<deck_slug>/`）及默认全局 `user_files/AGENTS.md` 均保存在 `user_files/` 下（升级时保留）；用户可在 `workspace_binding.deck_bindings` 中将任意卡组改绑到本机已有项目目录，并通过 `workspace_binding.global_agents_md_path` 指定自定义全局 `AGENTS.md` 路径。
 - 打包 `.ankiaddon` 时必须排除 `meta.json`、`user_files/`、`__pycache__/` 和测试文件。
 
 ## 3. 仓库目录地图
 
 ```text
-anki-agent-sidder-addon/
+anki-agent-sidebar/
 ├── AGENTS.md                         # 项目级 Agent 协作与工程约束（本文件）
 ├── README.md                         # 项目概览与本地开发速查
 ├── pyproject.toml                    # Python 工具链与开发依赖配置
@@ -52,10 +52,10 @@ anki-agent-sidder-addon/
 │   └── technical-design.md           # 总体技术方案与架构设计图
 ├── scripts/
 │   ├── link_addon.py                 # 将插件软链接至本机 Anki addons21 目录
-│   ├── package_addon.py              # 校验并构建 dist/anki_agent_sidder.ankiaddon
+│   ├── package_addon.py              # 校验并构建 dist/anki_agent_sidebar.ankiaddon
 │   └── debug_anki.sh                 # macOS 带 QtWebEngine 远程调试启动脚本
 ├── frontend/                         # TypeScript + Preact + Tailwind CSS v4 侧边栏前端源码（Vite 构建）
-├── src/anki_agent_sidder/            # Anki 插件本体（软链接与打包根）
+├── src/anki_agent_sidebar/            # Anki 插件本体（软链接与打包根）
 │   ├── __init__.py                   # 插件入口
 │   ├── addon.py                      # 插件生命周期与总控
 │   ├── config.py                     # 配置读取与默认值合并

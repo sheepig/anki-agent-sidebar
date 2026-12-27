@@ -18,8 +18,8 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
-from anki_agent_sidder.acp.auth import AgentCredentialsStore, detect_agent_auth_status
-from anki_agent_sidder.acp.node_runtime import (
+from anki_agent_sidebar.acp.auth import AgentCredentialsStore, detect_agent_auth_status
+from anki_agent_sidebar.acp.node_runtime import (
     NodePlatformSpec,
     ensure_managed_node,
     managed_npm_bin_dir,
@@ -28,14 +28,14 @@ from anki_agent_sidder.acp.node_runtime import (
     rewrite_npm_global_install_argv,
     select_lts_version_from_index,
 )
-from anki_agent_sidder.acp.registry import (
+from anki_agent_sidebar.acp.registry import (
     BUILTIN_AGENTS,
     clear_effective_path_cache,
     get_effective_path,
     resolve_launch_command,
 )
-from anki_agent_sidder.acp.runtime import build_agents_ui_catalog, install_agent_workflow
-from anki_agent_sidder.addon import AddonController
+from anki_agent_sidebar.acp.runtime import build_agents_ui_catalog, install_agent_workflow
+from anki_agent_sidebar.addon import AddonController
 
 
 def _make_fake_unix_node_tarball(version: str, platform_token: str) -> bytes:
@@ -211,8 +211,8 @@ def test_zero_node_user_can_auto_install_dsh_and_npx_agents(
 
     # Simulate a non-programmer machine with NO node, npm, or npx anywhere on PATH.
     monkeypatch.setenv("PATH", "")
-    monkeypatch.setattr("anki_agent_sidder.acp.registry._discover_common_bin_dirs", lambda: [])
-    monkeypatch.setattr("anki_agent_sidder.acp.registry._probe_login_shell_path", lambda: "")
+    monkeypatch.setattr("anki_agent_sidebar.acp.registry._discover_common_bin_dirs", lambda: [])
+    monkeypatch.setattr("anki_agent_sidebar.acp.registry._probe_login_shell_path", lambda: "")
     clear_effective_path_cache()
 
     creds = AgentCredentialsStore(user_files / "agent_credentials.json")
@@ -277,8 +277,8 @@ def test_outdated_system_node_bootstraps_compatible_managed_node_for_dsh(
         script.chmod(script.stat().st_mode | stat.S_IEXEC)
 
     monkeypatch.setenv("PATH", str(old_bin))
-    monkeypatch.setattr("anki_agent_sidder.acp.registry._discover_common_bin_dirs", lambda: [])
-    monkeypatch.setattr("anki_agent_sidder.acp.registry._probe_login_shell_path", lambda: "")
+    monkeypatch.setattr("anki_agent_sidebar.acp.registry._discover_common_bin_dirs", lambda: [])
+    monkeypatch.setattr("anki_agent_sidebar.acp.registry._probe_login_shell_path", lambda: "")
     clear_effective_path_cache()
 
     plat = node_platform_spec()
@@ -339,8 +339,8 @@ def test_controller_install_agent_bootstraps_node_and_selects_npx_agent(
 
     user_files = tmp_path / "user_files"
     monkeypatch.setenv("PATH", "")
-    monkeypatch.setattr("anki_agent_sidder.acp.registry._discover_common_bin_dirs", lambda: [])
-    monkeypatch.setattr("anki_agent_sidder.acp.registry._probe_login_shell_path", lambda: "")
+    monkeypatch.setattr("anki_agent_sidebar.acp.registry._discover_common_bin_dirs", lambda: [])
+    monkeypatch.setattr("anki_agent_sidebar.acp.registry._probe_login_shell_path", lambda: "")
     clear_effective_path_cache()
 
     plat = node_platform_spec()
@@ -369,7 +369,7 @@ def test_controller_install_agent_bootstraps_node_and_selects_npx_agent(
             self.events.append((event_type, payload))
 
     mw = types.SimpleNamespace(addonManager=_FakeAddonManager())
-    controller = AddonController(mw, "anki_agent_sidder", user_files_dir=user_files)
+    controller = AddonController(mw, "anki_agent_sidebar", user_files_dir=user_files)
     dock = _RecordingDock()
     controller._dock = dock  # type: ignore[assignment]
 
@@ -377,7 +377,7 @@ def test_controller_install_agent_bootstraps_node_and_selects_npx_agent(
         kwargs.setdefault("dist_base_url", dist_url)
         return await install_agent_workflow(spec, **kwargs)
 
-    monkeypatch.setattr("anki_agent_sidder.addon.install_agent_workflow", _patched_workflow)
+    monkeypatch.setattr("anki_agent_sidebar.addon.install_agent_workflow", _patched_workflow)
 
     controller._handle_frontend_command({"action": "install_agent", "agentId": "claude-code"})
 

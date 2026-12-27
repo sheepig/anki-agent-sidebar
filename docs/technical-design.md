@@ -1,4 +1,4 @@
-# Anki Agent Sidder (ACP) 总体技术方案与架构设计
+# Anki Agent Sidebar (ACP) 总体技术方案与架构设计
 
 ## 1. 设计目标
 
@@ -98,7 +98,7 @@ sequenceDiagram
     participant Anki as Anki CollectionOp
 
     User->>UI: 发送问题或点击模式快捷指令
-    UI->>Ctrl: pycmd("sidder:{action:send_prompt}")
+    UI->>Ctrl: pycmd("sidebar:{action:send_prompt}")
     Ctrl->>WS: resolve_workspace_for_deck(card.deckName)
     WS-->>Ctrl: project_dir + Global AGENTS.md + Project AGENTS.md
 
@@ -133,7 +133,7 @@ sequenceDiagram
     ACP-->>UI: turn_done
 
     User->>UI: 审阅 Diff 后点击 Apply
-    UI->>Ctrl: pycmd("sidder:{action:apply_patch, proposalId}")
+    UI->>Ctrl: pycmd("sidebar:{action:apply_patch, proposalId}")
     Ctrl->>Anki: CollectionOp update_note (支持原生 Undo)
     Anki-->>Ctrl: 更新成功 + reviewer.refresh_if_needed()
     Ctrl-->>UI: 状态更新为 Applied

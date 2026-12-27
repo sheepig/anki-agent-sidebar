@@ -9,8 +9,8 @@ import platform
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidder"
-PACKAGE_NAME = "anki_agent_sidder"
+ADDON_SRC = REPO_ROOT / "src" / "anki_agent_sidebar"
+PACKAGE_NAME = "anki_agent_sidebar"
 
 
 def default_addons21_dir() -> Path:
@@ -26,7 +26,7 @@ def default_addons21_dir() -> Path:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Symlink anki_agent_sidder into Anki addons21.")
+    parser = argparse.ArgumentParser(description="Symlink anki_agent_sidebar into Anki addons21.")
     parser.add_argument("--addons-dir", type=Path, default=default_addons21_dir())
     parser.add_argument("--unlink", action="store_true", help="Remove existing symlink.")
     parser.add_argument("--dry-run", action="store_true", help="Print actions without changing disk.")
