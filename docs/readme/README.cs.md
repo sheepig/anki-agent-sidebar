@@ -32,11 +32,11 @@
   <a href="README.ar.md">العربية</a>
 </p>
 
-<a href="../media/anki_agent_sidebar_promo_youtube.mp4">
+<a href="https://www.youtube.com/watch?v=Jq1iRgg0FaM">
   <img src="../media/youtube_thumbnail.png" alt="Náhled propagačního videa Anki Agent Sidebar" width="880" />
 </a>
 
-*Klikněte výše pro přehrání 1080p ukázkového videa s komentářem ([`anki_agent_sidebar_promo_youtube.mp4`](../media/anki_agent_sidebar_promo_youtube.mp4)).*
+*Klikněte výše pro přehrání 1080p ukázkového videa s komentářem ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
 
 </div>
 

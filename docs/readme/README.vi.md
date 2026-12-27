@@ -32,11 +32,11 @@
   <a href="README.ar.md">العربية</a>
 </p>
 
-<a href="../media/anki_agent_sidebar_promo_youtube.mp4">
+<a href="https://www.youtube.com/watch?v=Jq1iRgg0FaM">
   <img src="../media/youtube_thumbnail.png" alt="Xem trước video giới thiệu Anki Agent Sidebar" width="880" />
 </a>
 
-*Nhấp vào ảnh trên để xem video hướng dẫn 1080p có thuyết minh ([`anki_agent_sidebar_promo_youtube.mp4`](../media/anki_agent_sidebar_promo_youtube.mp4)).*
+*Nhấp vào ảnh trên để xem video hướng dẫn 1080p có thuyết minh ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
 
 </div>
 

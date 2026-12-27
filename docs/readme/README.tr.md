@@ -32,11 +32,11 @@
   <a href="README.ar.md">العربية</a>
 </p>
 
-<a href="../media/anki_agent_sidebar_promo_youtube.mp4">
+<a href="https://www.youtube.com/watch?v=Jq1iRgg0FaM">
   <img src="../media/youtube_thumbnail.png" alt="Anki Agent Sidebar Tanıtım Videosu Önizlemesi" width="880" />
 </a>
 
-*1080p seslendirmeli tanıtım videosunu izlemek için yukarıya tıklayın ([`anki_agent_sidebar_promo_youtube.mp4`](../media/anki_agent_sidebar_promo_youtube.mp4)).*
+*1080p seslendirmeli tanıtım videosunu izlemek için yukarıya tıklayın ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
 
 </div>
 
