@@ -6,7 +6,7 @@
   "auto_open_on_review": false,
   "sync_card_context": true,
   "card_context_injection": {
-    "enabled": false,
+    "enabled": true,
     "fields": []
   },
   "session_scope": "per_deck",

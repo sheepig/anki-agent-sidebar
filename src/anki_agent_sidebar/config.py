@@ -139,7 +139,7 @@ class PermissionPolicy:
 
 @dataclass(slots=True)
 class CardContextInjectionConfig:
-    enabled: bool = False
+    enabled: bool = True
     fields: list[str] = field(default_factory=list)
 
     @classmethod
@@ -156,7 +156,7 @@ class CardContextInjectionConfig:
                     seen.add(key)
                     fields.append(name)
         return cls(
-            enabled=bool(raw.get("enabled", False)),
+            enabled=bool(raw.get("enabled", True)),
             fields=fields,
         )
 

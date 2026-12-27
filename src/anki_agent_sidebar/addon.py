@@ -135,6 +135,7 @@ class AddonController:
         self._active_project_dir: Path | None = None
         self._session_agents_md_injected = False
         self._last_injected_card_key: tuple[int, str] | None = None
+        self._last_prompt_card_id: int | None = None
         self._session_generation = 0
 
         self._config: AddonConfig = self._settings.load_config()
@@ -271,6 +272,7 @@ class AddonController:
             self._active_project_dir = None
             self._session_agents_md_injected = False
             self._last_injected_card_key = None
+            self._last_prompt_card_id = None
         if self._runtime is not None:
             self._runtime.stop()
             self._runtime = None
@@ -592,6 +594,7 @@ class AddonController:
                 self._session_id = None
                 self._session_agents_md_injected = False
                 self._last_injected_card_key = None
+                self._last_prompt_card_id = None
             if project_changed:
                 self._context_tracker.reset(
                     model_id=self._active_model_id,
@@ -657,6 +660,7 @@ class AddonController:
             self._active_project_dir = workspace.project_dir
             self._session_agents_md_injected = bool(self._client.supports_system_prompt)
             self._last_injected_card_key = None
+            self._last_prompt_card_id = None
 
             opts = parse_session_options(session_info)
             if (

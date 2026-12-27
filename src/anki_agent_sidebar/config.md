@@ -7,7 +7,7 @@
 - **auto_open_on_review**: Automatically show the sidebar when entering the Anki Reviewer.
 - **sync_card_context**: Automatically synchronize the active card context when flipping or advancing cards.
 - **card_context_injection**: Automatically inject selected active card fields on card change before the first message for that card:
-  - `enabled`: Enable automatic card field injection when switching cards (default `false`).
+  - `enabled`: Enable automatic card field injection when switching cards (default `true`).
   - `fields`: List of note field names or built-in card attributes (`FrontSide`, `BackSide`, `Deck`, `Tags`, `NoteType`) to include.
 - **session_scope**: How ACP sessions are grouped: `"per_deck"`, `"per_card"`, or `"global"`.
 - **registry_url**: Official ACP Registry JSON endpoint used to discover updated agent launchers.

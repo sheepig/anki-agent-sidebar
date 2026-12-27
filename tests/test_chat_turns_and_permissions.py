@@ -632,11 +632,12 @@ for line in sys.stdin:
     try:
         controller._current_snapshot = card_a
 
-        # 1. Disabled by default -> no injectedContext
+        # 1. Enabled by default with empty fields -> no injectedContext chip, lightweight card hint only
         controller._handle_frontend_command({"action": "send_prompt", "text": "Turn 1"})
         _wait_turn_count(1)
         turn_starts = [p for evt, p in dock.events if evt == "turn_started"]
         assert "injectedContext" not in turn_starts[0]
+        assert controller._config.card_context_injection.enabled is True
 
         # 2. Enable via settings command with selected fields (excluding audio)
         controller._handle_frontend_command(
@@ -691,9 +692,11 @@ for line in sys.stdin:
         ]
         assert len(recorded) == 5
         assert "りんごを食べる" not in recorded[0]
+        assert "cardId: 1001" in recorded[0]
         assert "りんごを食べる" in recorded[1]
         assert "[sound:a.mp3]" not in recorded[1]
         assert "りんごを食べる" not in recorded[2]
+        assert "cardId: 1001" not in recorded[2]
         assert "水を飲む" in recorded[3]
         assert "[sound:b.mp3]" not in recorded[3]
         assert "水を飲む" in recorded[4]

@@ -90,7 +90,7 @@ export function App() {
     autoAllowAllTools: true,
     requireConfirmNoteWrite: true,
     rolloverEnabled: true,
-    cardContextInjectionEnabled: false,
+    cardContextInjectionEnabled: true,
     cardContextInjectionFields: [],
     mcpTools: [],
   });

@@ -7,6 +7,7 @@ from typing import Any
 from .acp.auth import is_auth_required_error, parse_auth_methods
 from .acp.protocol import extract_prompt_result_audio, extract_prompt_result_text
 from .acp.session_options import AgentSessionOptions, apply_session_option
+from .anki_bridge.context import build_card_switch_hint
 from .anki_bridge.mutations import extract_anki_patch_blocks
 from .audio_handlers import apply_inline_audio_clips, build_prompt_blocks
 from .i18n import get_ui_strings
@@ -97,6 +98,7 @@ def handle_reset_session_async(controller: Any) -> None:
     controller._active_project_dir = None
     controller._session_agents_md_injected = False
     controller._last_injected_card_key = None
+    controller._last_prompt_card_id = None
     if controller._runtime is None or controller._client is None:
         controller._active_client_agent_id = None
         return
@@ -129,6 +131,7 @@ def handle_start_new_chat(controller: Any) -> None:
     controller._session_id = None
     controller._session_agents_md_injected = False
     controller._last_injected_card_key = None
+    controller._last_prompt_card_id = None
     if (
         controller._runtime is not None
         and controller._client is not None
@@ -247,6 +250,8 @@ def handle_send_prompt(
     gen = controller._session_generation
 
     rollover_cfg = controller._config.session_rollover
+    current_snapshot = controller._current_snapshot
+    current_card_id = current_snapshot.card_id if current_snapshot is not None else None
     candidate_injection = controller._build_card_injection_for_current_card()
     will_start_new_session = (
         controller._session_id is None
@@ -258,11 +263,19 @@ def handle_send_prompt(
     needs_inject = candidate_injection is not None and (
         will_start_new_session or controller._last_injected_card_key != candidate_injection.dedupe_key
     )
+    effective_prev_card_id = None if will_start_new_session else controller._last_prompt_card_id
+
+    def _resolve_card_context_text(use_full_injection: bool, prev_card_id: int | None) -> str:
+        if use_full_injection and candidate_injection is not None:
+            return candidate_injection.prompt_text
+        return build_card_switch_hint(current_snapshot, prev_card_id)
+
+    card_context_text = _resolve_card_context_text(needs_inject, effective_prev_card_id)
     base_prompt = controller._compose_prompt(
         cleaned_user,
         workspace=workspace,
         include_agents_md=False,
-        injected_card_context=candidate_injection.prompt_text if needs_inject and candidate_injection else "",
+        injected_card_context=card_context_text,
     )
     should_rollover = (
         controller._session_id is not None
@@ -276,6 +289,7 @@ def handle_send_prompt(
         )
         if candidate_injection is not None:
             needs_inject = True
+        card_context_text = _resolve_card_context_text(needs_inject, None)
 
     pending_injection = candidate_injection if needs_inject else None
     turn_started_payload: dict[str, Any] = {"userText": cleaned_user}
@@ -291,6 +305,8 @@ def handle_send_prompt(
 
     async def _run_turn() -> None:
         prev_injected_key = controller._last_injected_card_key
+        prev_prompt_card_id = controller._last_prompt_card_id
+        did_update_card_state = False
         try:
             async with controller._get_session_lock():
                 session_id = await controller._ensure_live_session(
@@ -324,8 +340,12 @@ def handle_send_prompt(
                 include_agents_md = not controller._session_agents_md_injected
                 controller._session_agents_md_injected = True
                 prev_injected_key = controller._last_injected_card_key
+                prev_prompt_card_id = controller._last_prompt_card_id
                 if pending_injection is not None:
                     controller._last_injected_card_key = pending_injection.dedupe_key
+                if current_card_id is not None:
+                    controller._last_prompt_card_id = current_card_id
+                did_update_card_state = True
 
             effective_user = user_text
             if not effective_user.strip() and audio is not None:
@@ -334,7 +354,7 @@ def handle_send_prompt(
                 effective_user,
                 workspace=workspace,
                 include_agents_md=include_agents_md,
-                injected_card_context=pending_injection.prompt_text if pending_injection else "",
+                injected_card_context=card_context_text,
             )
             prompt_blocks = build_prompt_blocks(prompt_text, audio)
             if not prompt_blocks:
@@ -407,8 +427,11 @@ def handle_send_prompt(
         except Exception as exc:
             if controller._session_generation != gen:
                 return
-            if pending_injection is not None:
-                controller._last_injected_card_key = prev_injected_key
+            if did_update_card_state:
+                if pending_injection is not None:
+                    controller._last_injected_card_key = prev_injected_key
+                if current_card_id is not None:
+                    controller._last_prompt_card_id = prev_prompt_card_id
             controller._stream_coalescer.flush()
             if is_auth_required_error(exc):
                 controller._runtime_auth_status[spec.id] = "unauthenticated"

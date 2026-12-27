@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
 from anki_agent_sidebar.anki_bridge.context import (
     CardContextSnapshot,
+    build_card_switch_hint,
     build_injected_card_context,
     render_card_template,
     strip_html,
@@ -132,6 +133,26 @@ class TestContextAndModes(unittest.TestCase):
         self.assertIsNone(build_injected_card_context(snap, []))
         self.assertIsNone(build_injected_card_context(snap, ["NonExistent"]))
         self.assertIsNone(build_injected_card_context(None, ["Front"]))
+
+    def test_card_context_injection_defaults_and_card_switch_hint(self) -> None:
+        default_cfg = merge_config(None)
+        self.assertTrue(default_cfg.card_context_injection.enabled)
+        self.assertEqual(default_cfg.card_context_injection.fields, [])
+
+        disabled_cfg = merge_config({"card_context_injection": {"enabled": False}})
+        self.assertFalse(disabled_cfg.card_context_injection.enabled)
+
+        snap = self._sample_snapshot("question")
+        self.assertEqual(build_card_switch_hint(None, None), "")
+        self.assertEqual(build_card_switch_hint(snap, 101), "")
+
+        first_hint = build_card_switch_hint(snap, None)
+        self.assertIn("cardId: 101", first_hint)
+        self.assertIn("noteId: 202", first_hint)
+
+        switch_hint = build_card_switch_hint(snap, 99)
+        self.assertIn("cardId: 101", switch_hint)
+        self.assertIn("99", switch_hint)
 
 
 if __name__ == "__main__":

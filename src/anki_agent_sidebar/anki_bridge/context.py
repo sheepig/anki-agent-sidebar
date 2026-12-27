@@ -200,6 +200,31 @@ def build_injected_card_context(
     )
 
 
+def build_card_switch_hint(
+    snapshot: CardContextSnapshot | None,
+    previous_card_id: int | None,
+) -> str:
+    """Build a compact card identity/switch hint when full field context is not injected."""
+    if snapshot is None or previous_card_id == snapshot.card_id:
+        return ""
+    meta = (
+        f"cardId: {snapshot.card_id} | noteId: {snapshot.note_id} | "
+        f"deck: {snapshot.deck_name} | noteType: {snapshot.note_type} | phase: {snapshot.phase}"
+    )
+    if previous_card_id is None:
+        return (
+            "[Active Card]\n"
+            f"{meta}\n"
+            "Call `get_current_card` if you need this card's fields or content."
+        )
+    return (
+        "[Active Card Changed]\n"
+        f"{meta} (previous cardId: {previous_card_id})\n"
+        "The learner switched to a different card. Do not assume this message refers to the "
+        "previous card; call `get_current_card` first if you need the new card's content."
+    )
+
+
 def render_card_template(template: str, snapshot: CardContextSnapshot) -> str:
     """Render an Anki-style {{Field}} template using HTML-stripped plain-text values."""
     plain_fields = {k: strip_html(v) for k, v in snapshot.fields.items()}

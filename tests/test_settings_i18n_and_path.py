@@ -534,7 +534,8 @@ for line in sys.stdin:
         assert "# My Global Rule" in rec["sessionSystemPrompt"]["content"][0]["text"]
         assert "[Global AGENTS.md]" not in rec["promptText"]
         assert "[Card Content]" not in rec["promptText"]
-        assert rec["promptText"] == "[Learner Message]\nF=FrontVal / B=BackVal"
+        assert "cardId: 42" in rec["promptText"]
+        assert rec["promptText"].endswith("[Learner Message]\nF=FrontVal / B=BackVal")
     finally:
         controller._on_profile_will_close()
 
