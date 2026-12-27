@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Anki Agent Sidebar 宣传视频预览" width="880" />
 </a>
 
-*点击上方观看完整 1080p 配音演示视频（[YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)）。*
+*观看视频示例（[YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)）。*
 
 </div>
 

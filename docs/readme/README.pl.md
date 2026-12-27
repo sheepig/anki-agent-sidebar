@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Podgląd filmu promocyjnego Anki Agent Sidebar" width="880" />
 </a>
 
-*Kliknij powyżej, aby obejrzeć pełny film demonstracyjny 1080p z lektorem ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Zobacz film demonstracyjny na [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

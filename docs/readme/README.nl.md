@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Voorbeeld van de Anki Agent Sidebar promovideo" width="880" />
 </a>
 
-*Klik hierboven voor de volledige 1080p-demo met voice-over ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Bekijk de demovideo op [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

@@ -36,7 +36,7 @@
   <img src="docs/media/youtube_thumbnail.png" alt="Anki Agent Sidebar Promo Video Preview" width="880" />
 </a>
 
-*Click above to watch the full 1080p narrated walkthrough ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Watch the demo video on [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Превью промо-видео Anki Agent Sidebar" width="880" />
 </a>
 
-*Нажмите выше, чтобы посмотреть полную 1080p-демонстрацию с озвучкой ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Смотреть демо-видео на [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

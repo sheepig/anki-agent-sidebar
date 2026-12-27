@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Anki Agent Sidebar プロモーション動画プレビュー" width="880" />
 </a>
 
-*上の画像をクリックすると 1080p ナレーション付きデモ動画（[YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)）を再生できます。*
+*デモ動画を見る（[YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)）。*
 
 </div>
 

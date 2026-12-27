@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Anki Agent Sidebar Tanıtım Videosu Önizlemesi" width="880" />
 </a>
 
-*1080p seslendirmeli tanıtım videosunu izlemek için yukarıya tıklayın ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Demo videosunu [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM) üzerinden izleyin.*
 
 </div>
 

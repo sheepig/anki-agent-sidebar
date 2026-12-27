@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="معاينة الفيديو الترويجي لإضافة Anki Agent Sidebar" width="880" />
 </a>
 
-*انقر أعلاه لمشاهدة الفيديو التوضيحي الكامل بدقة 1080p مع التعليق الصوتي ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*شاهد الفيديو التوضيحي على [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

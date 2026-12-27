@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="ตัวอย่างวิดีโอแนะนำ Anki Agent Sidebar" width="880" />
 </a>
 
-*คลิกด้านบนเพื่อชมวิดีโอสาธิตความละเอียด 1080p พร้อมเสียงบรรยาย ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM))*
+*ชมวิดีโอตัวอย่างบน [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)*
 
 </div>
 

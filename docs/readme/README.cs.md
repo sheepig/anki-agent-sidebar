@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Náhled propagačního videa Anki Agent Sidebar" width="880" />
 </a>
 
-*Klikněte výše pro přehrání 1080p ukázkového videa s komentářem ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Přehrát ukázkové video na [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

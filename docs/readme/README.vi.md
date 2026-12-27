@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Xem trước video giới thiệu Anki Agent Sidebar" width="880" />
 </a>
 
-*Nhấp vào ảnh trên để xem video hướng dẫn 1080p có thuyết minh ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Xem video minh họa trên [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 

@@ -36,7 +36,7 @@
   <img src="../media/youtube_thumbnail.png" alt="Pratinjau Video Promo Anki Agent Sidebar" width="880" />
 </a>
 
-*Klik di atas untuk menonton video demo 1080p lengkap dengan narasi ([YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM)).*
+*Tonton video demo di [YouTube](https://www.youtube.com/watch?v=Jq1iRgg0FaM).*
 
 </div>
 
