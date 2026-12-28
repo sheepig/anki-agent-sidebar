@@ -44,7 +44,6 @@ import type {
   SidebarEvent,
   StudyMode,
 } from "@/lib/types";
-import { useVoiceInput } from "@/lib/useVoiceInput";
 
 export function App() {
   const [i18n, setI18n] = useState<Record<string, string>>({});
@@ -68,11 +67,6 @@ export function App() {
   const [promptInput, setPromptInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [playingClipId, setPlayingClipId] = useState("");
-  const voice = useVoiceInput();
-  const handleNativeRecordStateRef = useRef(voice.handleNativeRecordState);
-  const handleNativeRecordedRef = useRef(voice.handleNativeRecorded);
-  handleNativeRecordStateRef.current = voice.handleNativeRecordState;
-  handleNativeRecordedRef.current = voice.handleNativeRecorded;
 
   const [authState, setAuthState] = useState<AuthStatePayload | null>(null);
   const [authEnvVar, setAuthEnvVar] = useState("");
@@ -403,16 +397,6 @@ export function App() {
         return;
       }
 
-      if (event.type === "audio_record_state") {
-        handleNativeRecordStateRef.current(payload);
-        return;
-      }
-
-      if (event.type === "audio_recorded") {
-        handleNativeRecordedRef.current(payload);
-        return;
-      }
-
       if (event.type === "permission_request") {
         const req = payload as unknown as PermissionRequestPayload;
         if (!req.requestId) return;
@@ -717,10 +701,6 @@ export function App() {
               mediaFile: item.mediaFile,
             });
           }}
-          onPlayMessageAudio={(clipId, text) => {
-            setPlayingClipId(clipId);
-            sendToPython({ action: "play_audio", clipId, text });
-          }}
           onStopAudio={() => {
             setPlayingClipId("");
             sendToPython({ action: "stop_audio" });
@@ -745,30 +725,14 @@ export function App() {
         <Composer
           value={promptInput}
           isStreaming={isStreaming}
-          audioInputSupported={Boolean(
-            sessionOptions &&
-              (!sessionOptions.agentId || sessionOptions.agentId === activeAgentId) &&
-              sessionOptions.capabilities?.audioInput,
-          )}
-          audioCapabilityChecked={Boolean(
-            sessionOptions &&
-              (!sessionOptions.agentId || sessionOptions.agentId === activeAgentId) &&
-              sessionOptions.capabilities?.checked,
-          )}
-          isRecording={voice.isRecording}
-          recordingMs={voice.recordingMs}
-          pendingAudio={voice.pendingAudio}
-          recordError={voice.recordError}
           inputRef={promptInputRef}
           t={t}
           onChange={setPromptInput}
           onSend={() => {
             const value = promptInput;
-            const audio = voice.pendingAudio;
-            if (!value.trim() && !audio) return;
+            if (!value.trim()) return;
             setPromptInput("");
-            voice.clearPendingAudio();
-            dispatchPrompt(value, { audio });
+            dispatchPrompt(value);
           }}
           onCancel={() => {
             setMessages((prev) =>
@@ -782,20 +746,10 @@ export function App() {
             setMessages([]);
             setIsStreaming(false);
             setPlayingClipId("");
-            voice.cancelRecording();
-            voice.clearPendingAudio();
             sendToPython({ action: "stop_audio" });
             sendToPython({ action: "reset_session" });
             promptInputRef.current?.focus();
           }}
-          onStartVoice={() => {
-            void voice.startRecording();
-          }}
-          onStopVoice={() => {
-            void voice.stopRecording();
-          }}
-          onCancelVoice={voice.cancelRecording}
-          onClearAudio={voice.clearPendingAudio}
         />
       </div>
 

@@ -1,4 +1,4 @@
-import { Check, ChevronRight, FileText, Loader2, Square, Volume2, X } from "lucide-preact";
+import { Check, ChevronRight, FileText, Loader2, X } from "lucide-preact";
 import { memo } from "preact/compat";
 import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import { AudioClipCard, InlineBase64AudioPlayer } from "@/components/AudioClipCard";
@@ -277,16 +277,10 @@ function LiveActivityTimeline({
 
 const AssistantMessageCard = memo(function AssistantMessageCard({
   item,
-  isSpeaking,
   t,
-  onPlayText,
-  onStopAudio,
 }: {
   item: AssistantTurnItem;
-  isSpeaking: boolean;
   t: TranslateFn;
-  onPlayText: (clipId: string, text: string) => void;
-  onStopAudio: () => void;
 }) {
   const hasRunningStep = item.activitySteps.some((s) => s.status === "running");
   const showActivity = item.pending && (!item.hasReplyText || hasRunningStep);
@@ -294,7 +288,6 @@ const AssistantMessageCard = memo(function AssistantMessageCard({
     () => (item.bodyMarkdown ? renderMarkdown(item.bodyMarkdown) : ""),
     [item.bodyMarkdown],
   );
-  const canSpeak = !item.pending && Boolean(item.bodyMarkdown.trim());
 
   return (
     <div
@@ -336,29 +329,6 @@ const AssistantMessageCard = memo(function AssistantMessageCard({
           class="msg-body md-content break-words text-[13px] leading-relaxed"
           dangerouslySetInnerHTML={{ __html: html }}
         />
-      ) : null}
-
-      {canSpeak ? (
-        <div class="flex items-center justify-end pt-0.5">
-          <button
-            type="button"
-            class={cn(
-              "msg-speak-btn inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded transition-colors",
-              isSpeaking
-                ? "bg-destructive-soft text-destructive"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground",
-            )}
-            title={isSpeaking ? t("stopAudioBtn", "Stop") : t("readAloudBtn", "Listen")}
-            aria-label={isSpeaking ? t("stopAudioBtn", "Stop") : t("readAloudBtn", "Listen")}
-            onClick={() => (isSpeaking ? onStopAudio() : onPlayText(item.id, item.bodyMarkdown))}
-          >
-            {isSpeaking ? (
-              <Square class="h-3 w-3" aria-hidden="true" />
-            ) : (
-              <Volume2 class="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-          </button>
-        </div>
       ) : null}
     </div>
   );
@@ -591,7 +561,6 @@ export interface MessageListProps {
   onApplyNewCard: (proposalId: string) => void;
   onDismissNewCard: (proposalId: string) => void;
   onPlayAudioClip: (item: AudioClipItem, speed: number) => void;
-  onPlayMessageAudio: (clipId: string, text: string) => void;
   onStopAudio: () => void;
 }
 
@@ -605,7 +574,6 @@ export function MessageList({
   onApplyNewCard,
   onDismissNewCard,
   onPlayAudioClip,
-  onPlayMessageAudio,
   onStopAudio,
 }: MessageListProps) {
   const scrollRef = useRef<HTMLElement>(null);
@@ -693,16 +661,7 @@ export function MessageList({
             );
           }
           if (item.kind === "assistant") {
-            return (
-              <AssistantMessageCard
-                key={item.id}
-                item={item}
-                isSpeaking={playingClipId === item.id}
-                t={t}
-                onPlayText={onPlayMessageAudio}
-                onStopAudio={onStopAudio}
-              />
-            );
+            return <AssistantMessageCard key={item.id} item={item} t={t} />;
           }
           if (item.kind === "audio_clip") {
             return (

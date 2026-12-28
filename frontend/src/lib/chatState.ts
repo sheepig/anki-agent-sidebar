@@ -291,7 +291,17 @@ export function applyTurnStartedToMessages(
   activeUserMsgId: string | null,
   payload: Record<string, unknown>,
 ): { items: ChatItem[]; userMsgId: string | null } {
-  const rawInjected = payload.injectedContext;
+  const alreadyShownInjection = prev.some(
+    (it) =>
+      it.kind === "user" &&
+      it.id !== activeUserMsgId &&
+      Boolean(
+        it.injectedContext &&
+          Array.isArray(it.injectedContext.fields) &&
+          it.injectedContext.fields.length > 0,
+      ),
+  );
+  const rawInjected = alreadyShownInjection ? undefined : payload.injectedContext;
   const injectedContext =
     rawInjected &&
     typeof rawInjected === "object" &&
