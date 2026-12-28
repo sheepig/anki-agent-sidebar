@@ -1,6 +1,7 @@
 import type { ModeEditorForm } from "@/components/SettingsModesPanel";
 import { normalizeQuickActions } from "@/lib/template";
 import type {
+  ActivityStep,
   AssistantTurnItem,
   AudioAttachment,
   AudioBlock,
@@ -12,7 +13,6 @@ import type {
   NotePatchProposalPayload,
   PermissionRequestPayload,
   StudyMode,
-  ToolCallItem,
   TranslateFn,
 } from "@/lib/types";
 
@@ -29,13 +29,24 @@ export function createAssistantTurn(id: string, statusText: string): AssistantTu
     kind: "assistant",
     pending: true,
     statusText,
-    thoughtText: "",
-    tools: [],
+    activitySteps: [],
     bodyMarkdown: "",
     audioBlocks: [],
     mutedNotice: "",
     hasReplyText: false,
   };
+}
+
+function completeRunningThoughts(steps: ActivityStep[]): ActivityStep[] {
+  let changed = false;
+  const next = steps.map((step) => {
+    if (step.kind === "thought" && step.status === "running") {
+      changed = true;
+      return { ...step, status: "completed" as const };
+    }
+    return step;
+  });
+  return changed ? next : steps;
 }
 
 export function makeModeForm(
@@ -116,47 +127,65 @@ export function applyAcpUpdateToMessages(
         : [];
       return {
         ...it,
-        pending: false,
         statusText: "",
+        activitySteps: completeRunningThoughts(it.activitySteps),
         bodyMarkdown: it.bodyMarkdown + chunkText,
         audioBlocks: incomingAudio.length > 0 ? [...it.audioBlocks, ...incomingAudio] : it.audioBlocks,
         hasReplyText: it.hasReplyText || Boolean(chunkText) || incomingAudio.length > 0,
       };
     }
     if (kind === "agent_thought_chunk") {
+      const nextSteps = it.activitySteps.slice();
+      const last = nextSteps[nextSteps.length - 1];
+      if (last && last.kind === "thought" && last.status === "running") {
+        nextSteps[nextSteps.length - 1] = {
+          ...last,
+          detail: last.detail + chunkText,
+        };
+      } else {
+        nextSteps.push({
+          key: nextItemId("thought"),
+          kind: "thought",
+          title: t("thinkingStatus", "Thinking..."),
+          detail: chunkText,
+          status: "running",
+        });
+      }
       return {
         ...it,
-        thoughtText: it.thoughtText + chunkText,
+        activitySteps: nextSteps,
         statusText: it.hasReplyText ? it.statusText : t("thinkingStatus", "Thinking..."),
       };
     }
     const toolKey = (payload.toolCallId as string) || (payload.title as string) || "tool";
     const rawStatus = String(payload.status || "in_progress").toLowerCase();
-    const status: ToolCallItem["status"] =
+    const status: ActivityStep["status"] =
       rawStatus === "completed" || rawStatus === "done"
         ? "completed"
         : rawStatus === "failed" || rawStatus === "error"
           ? "failed"
           : "running";
-    const existingIdx = it.tools.findIndex((row) => row.key === toolKey);
-    const nextTools = it.tools.slice();
+    const baseSteps = completeRunningThoughts(it.activitySteps);
+    const existingIdx = baseSteps.findIndex((row) => row.kind === "tool" && row.key === toolKey);
+    const nextSteps = baseSteps.slice();
     if (existingIdx >= 0) {
-      const prevRow = nextTools[existingIdx];
-      nextTools[existingIdx] = {
+      const prevRow = nextSteps[existingIdx];
+      nextSteps[existingIdx] = {
         ...prevRow,
         status,
         title: (payload.title as string) || prevRow.title,
         detail: (payload.detail as string) || prevRow.detail,
       };
     } else {
-      nextTools.push({
+      nextSteps.push({
         key: toolKey,
+        kind: "tool",
         title: (payload.title as string) || toolKey,
         status,
         detail: (payload.detail as string) || "",
       });
     }
-    return { ...it, tools: nextTools };
+    return { ...it, activitySteps: nextSteps };
   });
 
   return { items, turnId };
@@ -202,12 +231,7 @@ export function applyTurnDoneToMessages(
     }
 
     if (!hasReplyText) {
-      const hasThoughts = Boolean(it.thoughtText.trim());
-      if (
-        (Boolean(payload.suppressed) || Boolean(payload.hasProposals)) &&
-        it.tools.length === 0 &&
-        !hasThoughts
-      ) {
+      if (Boolean(payload.suppressed) || Boolean(payload.hasProposals)) {
         continue;
       }
       const notice =
@@ -218,6 +242,7 @@ export function applyTurnDoneToMessages(
         ...it,
         pending: false,
         statusText: "",
+        activitySteps: [],
         bodyMarkdown: "",
         audioBlocks: [],
         mutedNotice: notice,
@@ -230,6 +255,7 @@ export function applyTurnDoneToMessages(
       ...it,
       pending: false,
       statusText: "",
+      activitySteps: [],
       bodyMarkdown,
       audioBlocks,
       hasReplyText: true,
@@ -248,11 +274,10 @@ export function applyTurnErrorToMessages(
   const next: ChatItem[] = [];
   for (const it of withPerms) {
     if (it.id === turnId && it.kind === "assistant") {
-      const hasThoughts = Boolean(it.thoughtText.trim());
-      if (!it.hasReplyText && it.tools.length === 0 && !hasThoughts) {
+      if (!it.hasReplyText) {
         continue;
       }
-      next.push({ ...it, pending: false, statusText: "" });
+      next.push({ ...it, pending: false, statusText: "", activitySteps: [] });
       continue;
     }
     next.push(it);

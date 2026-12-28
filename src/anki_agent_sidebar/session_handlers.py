@@ -43,6 +43,7 @@ def handle_prepare_active_agent_session(controller: Any) -> None:
         return
 
     gen = controller._session_generation
+    deck_fields_context = controller._build_deck_fields_context()
     controller._session_options_loading = True
     controller._push_session_options_state(agent_id=spec.id)
     runtime = controller._ensure_runtime()
@@ -57,6 +58,7 @@ def handle_prepare_active_agent_session(controller: Any) -> None:
                     workspace,
                     auth_meta=meta,
                     generation=gen,
+                    deck_fields_context=deck_fields_context,
                 )
         except Exception as exc:
             if controller._session_generation != gen or controller._active_agent_id != spec.id:
@@ -154,6 +156,7 @@ def handle_set_session_option(controller: Any, kind: str, value: str) -> None:
 
     gen = controller._session_generation
     workspace = controller._sync_workspace_for_current_card()
+    deck_fields_context = controller._build_deck_fields_context()
     auth_meta = controller._agent_auth_meta(spec)
     controller._session_options_updating = True
     controller._push_session_options_state(agent_id=spec.id)
@@ -170,6 +173,7 @@ def handle_set_session_option(controller: Any, kind: str, value: str) -> None:
                     workspace,
                     auth_meta=auth_meta,
                     generation=gen,
+                    deck_fields_context=deck_fields_context,
                 )
                 if session_id is None or controller._client is None:
                     return
@@ -245,6 +249,7 @@ def handle_send_prompt(
 
     runtime = controller._ensure_runtime()
     workspace = controller._sync_workspace_for_current_card()
+    deck_fields_context = controller._build_deck_fields_context()
     auth_meta = controller._agent_auth_meta(spec)
     cwd = str(workspace.project_dir)
     gen = controller._session_generation
@@ -315,6 +320,7 @@ def handle_send_prompt(
                     auth_meta=auth_meta,
                     generation=gen,
                     force_new_session=should_rollover,
+                    deck_fields_context=deck_fields_context,
                 )
                 if session_id is None or controller._client is None:
                     controller._push_ui_event(
@@ -355,6 +361,7 @@ def handle_send_prompt(
                 workspace=workspace,
                 include_agents_md=include_agents_md,
                 injected_card_context=card_context_text,
+                deck_fields_context=deck_fields_context,
             )
             prompt_blocks = build_prompt_blocks(prompt_text, audio)
             if not prompt_blocks:

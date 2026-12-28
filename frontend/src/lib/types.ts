@@ -203,11 +203,12 @@ export interface NewCardProposalPayload {
   status?: string;
 }
 
-export interface ToolCallItem {
+export interface ActivityStep {
   key: string;
+  kind: "thought" | "tool";
   title: string;
-  status: "running" | "completed" | "failed";
   detail: string;
+  status: "running" | "completed" | "failed";
 }
 
 export interface InjectedCardField {
@@ -249,8 +250,7 @@ export interface AssistantTurnItem {
   kind: "assistant";
   pending: boolean;
   statusText: string;
-  thoughtText: string;
-  tools: ToolCallItem[];
+  activitySteps: ActivityStep[];
   bodyMarkdown: string;
   audioBlocks: AudioBlock[];
   mutedNotice: string;

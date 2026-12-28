@@ -27,26 +27,37 @@ ANKI_MCP_TOOLS: tuple[McpToolDef, ...] = (
     McpToolDef(
         name="get_current_card",
         description=(
-            "Get complete live data for the currently active Anki card in the Reviewer: "
-            "cardId, noteId, deckId, deckName, noteType, modelId, phase ('question'|'answer'), "
-            "reviewerState, rendered questionHtml/answerHtml and plain questionText/answerText, "
-            "exact fields (raw HTML and plainFields), templateOrd/templateName/templateCss, "
-            "tags, customData, scheduling reviewStats, next answer interval previews, mediaDir "
-            "and resolved local mediaPaths, and reviewHistory (revlog)."
+            "Get live data for the currently active Anki card in the Reviewer. "
+            "By default (scope='fields') returns only compact card identity, tags, and note fields "
+            "(pass 'fields' to fetch only specific field names). Pass scope='compact' for plain "
+            "question/answer text and review stats, scope='full' for rendered HTML/CSS/media paths "
+            "and next intervals, or includeReviewHistory=true for revlog entries."
         ),
         mutates_collection=False,
         input_schema={
             "type": "object",
             "properties": {
+                "fields": {
+                    "type": "array",
+                    "items": {"type": "string"},
+                    "description": (
+                        "Optional list of specific field names to return (case-insensitive). "
+                        "Omit to return all fields on the active note."
+                    ),
+                },
                 "scope": {
                     "type": "string",
-                    "enum": ["auto", "compact", "full"],
-                    "default": "full",
-                    "description": "Requested detail level ('full' returns rendered HTML, CSS, and media paths).",
+                    "enum": ["fields", "compact", "full", "auto"],
+                    "default": "fields",
+                    "description": (
+                        "'fields' (default) returns card identity, tags, and note fields only; "
+                        "'compact' adds plain question/answer text and reviewStats; "
+                        "'full' adds rendered HTML, template CSS, media paths, and nextIntervals."
+                    ),
                 },
                 "includeReviewHistory": {
                     "type": "boolean",
-                    "default": True,
+                    "default": False,
                     "description": "Include per-review revlog entries for this card.",
                 },
                 "reviewHistoryLimit": {

@@ -47,10 +47,12 @@ from .anki_bridge.context import (
     InjectedCardContext,
     build_acp_system_prompt,
     build_card_ui_metadata,
+    build_deck_fields_context_text,
     build_injected_card_context,
     compose_agent_prompt,
     extract_active_reviewer_snapshot,
     extract_snapshot_from_anki_card,
+    list_relevant_note_type_fields,
 )
 from .anki_bridge.hooks import AnkiHookRegistry
 from .anki_bridge.mutations import NewCardProposal, NotePatchProposal
@@ -570,6 +572,7 @@ class AddonController:
         auth_meta: dict[str, Any],
         generation: int,
         force_new_session: bool = False,
+        deck_fields_context: str = "",
     ) -> str | None:
         """Start/initialize the ACP client and ensure an active session with restored options."""
         if self._session_generation != generation:
@@ -635,7 +638,10 @@ class AddonController:
 
         if force_new_session or self._session_id is None:
             assert self._client is not None
-            acp_system_prompt = build_acp_system_prompt(workspace)
+            acp_system_prompt = build_acp_system_prompt(
+                workspace,
+                deck_fields_context=deck_fields_context,
+            )
             mcp_servers = self._ensure_mcp_servers()
             try:
                 session_info = await self._client.new_session_info(
@@ -699,6 +705,27 @@ class AddonController:
     def _reset_session_async(self) -> None:
         handle_reset_session_async(self)
 
+    def _build_deck_fields_context(self) -> str:
+        deck_name = self._active_deck_name()
+        has_real_source = (
+            self._current_snapshot is not None
+            or getattr(self._mw, "col", None) is not None
+        )
+        note_type_fields: dict[str, list[str]] = {}
+        if has_real_source:
+            note_type_fields, _ = list_relevant_note_type_fields(
+                self._mw,
+                self._current_snapshot,
+                deck_name=deck_name,
+            )
+        cfg = self._config.card_context_injection
+        injected_fields = list(cfg.fields) if (cfg.enabled and cfg.fields) else []
+        return build_deck_fields_context_text(
+            deck_name=deck_name,
+            note_type_fields=note_type_fields,
+            injected_fields=injected_fields,
+        )
+
     def _build_card_injection_for_current_card(self) -> InjectedCardContext | None:
         cfg = self._config.card_context_injection
         if not cfg.enabled or not cfg.fields:
@@ -760,12 +787,14 @@ class AddonController:
         workspace: ResolvedWorkspace,
         include_agents_md: bool,
         injected_card_context: str = "",
+        deck_fields_context: str = "",
     ) -> str:
         return compose_agent_prompt(
             user_text,
             workspace=workspace,
             include_agents_md=include_agents_md,
             injected_card_context=injected_card_context,
+            deck_fields_context=deck_fields_context,
         )
 
     def _on_acp_update(self, update: SessionUpdate) -> None:

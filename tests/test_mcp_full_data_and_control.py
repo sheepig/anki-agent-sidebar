@@ -183,8 +183,31 @@ def test_full_read_tools_and_study_history(tmp_path: Path) -> None:
             "delete_notes",
         } <= names
 
-        # 2. get_current_card returns full HTML/text, template info, mediaPaths, and revlog
-        cur, is_err = _call_tool(server, "get_current_card", {"includeReviewHistory": True})
+        # 2. get_current_card defaults to lightweight fields-only payload and supports fields filter
+        cur_default, is_err = _call_tool(server, "get_current_card", {})
+        assert not is_err
+        assert cur_default["hasActiveCard"] is True
+        assert cur_default["cardId"] == int(c1.id)
+        assert cur_default["noteId"] == int(n1.id)
+        assert cur_default["phase"] == "question"
+        assert cur_default["reviewerState"] == "review"
+        assert "正当防卫" in cur_default["fields"]["Front"]
+        assert "起因、时间" in cur_default["fields"]["Back"]
+        assert "questionHtml" not in cur_default
+        assert "answerHtml" not in cur_default
+        assert "templateCss" not in cur_default
+        assert "plainFields" not in cur_default
+        assert "reviewHistory" not in cur_default
+        assert "mediaPaths" not in cur_default
+
+        cur_filtered, is_err = _call_tool(server, "get_current_card", {"fields": ["front", "missing_key"]})
+        assert not is_err
+        assert list(cur_filtered["fields"].keys()) == ["Front"]
+        assert cur_filtered["missingFields"] == ["missing_key"]
+        assert "Back" in cur_filtered["availableFields"]
+
+        # 2b. scope='full' + includeReviewHistory=True returns full HTML/text, template info, mediaPaths, and revlog
+        cur, is_err = _call_tool(server, "get_current_card", {"scope": "full", "includeReviewHistory": True})
         assert not is_err
         assert cur["hasActiveCard"] is True
         assert cur["cardId"] == int(c1.id)

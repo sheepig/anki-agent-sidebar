@@ -522,14 +522,18 @@ def list_available_card_fields(
 ANKI_PATCH_PROTOCOL_INSTRUCTION = (
     "[Anki MCP & Card Editing Protocol]\n"
     "You have direct access to the user's live Anki Desktop via the `anki` MCP server: "
-    "read full card/note/media/deck/note-type data (`get_current_card`, `get_card_or_note`, "
+    "read card/note/media/deck/note-type data (`get_current_card`, `get_card_or_note`, "
     "`search_cards`, `search_notes`, `list_decks`, `list_note_types`), inspect study history "
     "and review logs (`get_study_history`), control the Reviewer (`reviewer_action`: flip/show "
     "answer, answer card, replay audio, bury, suspend, start deck review, undo), and manage card "
     "state or notes (`update_card_state`, `propose_note_patch`, `propose_new_card`, `add_tags`, "
-    "`delete_notes`). If a `[Current Card Context]` block is already included in the conversation "
-    "for the active card, use those fields directly without re-calling `get_current_card`; call "
-    "`get_current_card` only when you need uninjected fields, raw HTML, media paths, or review stats.\n"
+    "`delete_notes`).\n"
+    "If a `[Current Card Context]` block is already included in the conversation for the active "
+    "card, use those injected fields directly and do NOT call `get_current_card` to re-read them "
+    "or to inspect already-known field names. Call `get_current_card` only when you genuinely need "
+    "an uninjected field's current value (pass `fields: [\"FieldName\"]` to fetch only what is "
+    "missing), or pass `scope: \"full\"` / `includeReviewHistory: true` only when you need raw "
+    "HTML, template CSS, media paths, or revlog.\n"
     "For quick single-turn field/tag edits on the active card when field names are already known, "
     "you may also output a fenced `anki-patch` JSON block directly:\n"
     "```anki-patch\n"
@@ -541,6 +545,48 @@ ANKI_PATCH_PROTOCOL_INSTRUCTION = (
     "```\n"
     "Field names match case-insensitively and `noteId` defaults to the active card."
 )
+
+
+def build_deck_fields_context_text(
+    *,
+    deck_name: str = "",
+    note_type_fields: dict[str, list[str]] | None = None,
+    injected_fields: list[str] | None = None,
+) -> str:
+    """Build once-per-session deck note-type field schema and auto-injected field declaration."""
+    cleaned_injected = [str(f).strip() for f in (injected_fields or []) if str(f).strip()]
+    cleaned_types: dict[str, list[str]] = {}
+    for nt, flds in (note_type_fields or {}).items():
+        nt_name = str(nt).strip()
+        vals = [str(f).strip() for f in flds if str(f).strip()]
+        if nt_name and vals:
+            cleaned_types[nt_name] = vals
+    if not cleaned_types and not cleaned_injected:
+        return ""
+
+    lines = ["[Deck Card Fields & Context Injection]"]
+    if deck_name.strip():
+        lines.append(f"Deck: {deck_name.strip()}")
+    if cleaned_types:
+        lines.append("Known note type fields (exact field names):")
+        for nt_name, vals in cleaned_types.items():
+            lines.append(f"- {nt_name}: {', '.join(vals)}")
+    if cleaned_injected:
+        lines.append(
+            "Auto-injected into `[Current Card Context]` on each card switch: "
+            + ", ".join(cleaned_injected)
+        )
+        lines.append(
+            "Do not call `get_current_card` to verify field names or re-read these injected "
+            "fields. Only call `get_current_card` (with `fields: [\"...\"]`) when you need an "
+            "uninjected field's current content."
+        )
+    else:
+        lines.append(
+            "These field names are already known; when you need card values, call "
+            "`get_current_card` (pass `fields: [...]` if you only need specific fields)."
+        )
+    return "\n".join(lines)
 
 
 def build_agents_md_text(workspace: ResolvedWorkspace) -> str:
@@ -555,19 +601,30 @@ def build_agents_md_text(workspace: ResolvedWorkspace) -> str:
     return "\n\n".join(parts)
 
 
-def build_session_system_text(workspace: ResolvedWorkspace) -> str:
-    """Build session-level system instructions (AGENTS.md + built-in Anki patch protocol)."""
+def build_session_system_text(
+    workspace: ResolvedWorkspace,
+    *,
+    deck_fields_context: str = "",
+) -> str:
+    """Build session-level system instructions (AGENTS.md + deck fields + built-in Anki patch protocol)."""
     parts: list[str] = []
     agents_text = build_agents_md_text(workspace)
     if agents_text:
         parts.append(agents_text)
+    cleaned_deck_fields = deck_fields_context.strip()
+    if cleaned_deck_fields:
+        parts.append(cleaned_deck_fields)
     parts.append(ANKI_PATCH_PROTOCOL_INSTRUCTION)
     return "\n\n".join(parts)
 
 
-def build_acp_system_prompt(workspace: ResolvedWorkspace) -> dict[str, Any] | None:
+def build_acp_system_prompt(
+    workspace: ResolvedWorkspace,
+    *,
+    deck_fields_context: str = "",
+) -> dict[str, Any] | None:
     """Build an ACP session/new systemPrompt payload for session-level instructions."""
-    text = build_session_system_text(workspace)
+    text = build_session_system_text(workspace, deck_fields_context=deck_fields_context)
     if not text:
         return None
     return {
@@ -582,11 +639,15 @@ def compose_agent_prompt(
     workspace: ResolvedWorkspace,
     include_agents_md: bool,
     injected_card_context: str = "",
+    deck_fields_context: str = "",
 ) -> str:
     """Compose the exact prompt text delivered to the ACP agent."""
     sections: list[str] = []
     if include_agents_md:
-        session_text = build_session_system_text(workspace)
+        session_text = build_session_system_text(
+            workspace,
+            deck_fields_context=deck_fields_context,
+        )
         if session_text:
             sections.append(session_text)
 

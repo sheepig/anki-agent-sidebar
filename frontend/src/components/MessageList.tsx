@@ -1,11 +1,11 @@
-import { ChevronRight, FileText, Square, Volume2 } from "lucide-preact";
+import { Check, ChevronRight, FileText, Loader2, Square, Volume2, X } from "lucide-preact";
 import { memo } from "preact/compat";
 import { useCallback, useEffect, useMemo, useRef } from "preact/hooks";
 import { AudioClipCard, InlineBase64AudioPlayer } from "@/components/AudioClipCard";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { renderMarkdown } from "@/lib/markdown";
 import type {
+  ActivityStep,
   AssistantTurnItem,
   AudioClipItem,
   ChatItem,
@@ -159,6 +159,122 @@ const UserMessageRow = memo(function UserMessageRow({
   return bubble;
 });
 
+function compactThoughtPreview(raw: string): string {
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  if (cleaned.length <= 160) return cleaned;
+  return `…${cleaned.slice(-159).trimStart()}`;
+}
+
+function LiveActivityTimeline({
+  steps,
+  pending,
+  hasReplyText,
+  statusText,
+  t,
+}: {
+  steps: ActivityStep[];
+  pending: boolean;
+  hasReplyText: boolean;
+  statusText: string;
+  t: TranslateFn;
+}) {
+  const hasRunning = steps.some((s) => s.status === "running");
+  const displaySteps: ActivityStep[] =
+    pending && !hasReplyText && !hasRunning
+      ? [
+          ...steps,
+          {
+            key: "__active_thinking__",
+            kind: "thought",
+            title: statusText || t("thinkingStatus", "Thinking..."),
+            detail: "",
+            status: "running",
+          },
+        ]
+      : steps;
+
+  if (displaySteps.length === 0) return null;
+
+  return (
+    <div
+      class="msg-activity flex flex-col py-0.5"
+      role="status"
+      aria-live="polite"
+    >
+      {displaySteps.map((step, idx) => {
+        const isLast = idx === displaySteps.length - 1;
+        const isRunning = step.status === "running";
+        const isFailed = step.status === "failed";
+        const showDetail =
+          step.kind === "thought"
+            ? isRunning && Boolean(step.detail.trim())
+            : !isRunning && isFailed
+              ? Boolean(step.detail.trim())
+              : isRunning && Boolean(step.detail.trim());
+
+        return (
+          <div
+            key={step.key}
+            class={cn(
+              "msg-activity-step relative flex items-start gap-2",
+              !isLast && "pb-2",
+            )}
+          >
+            {!isLast ? (
+              <span
+                class="pointer-events-none absolute top-4 bottom-0 left-[7px] w-px bg-border"
+                aria-hidden="true"
+              />
+            ) : null}
+
+            <span class="relative z-10 mt-0.5 flex size-4 shrink-0 items-center justify-center">
+              {isRunning ? (
+                <Loader2
+                  class="size-3.5 animate-spin text-primary motion-reduce:animate-none"
+                  aria-hidden="true"
+                />
+              ) : isFailed ? (
+                <span class="flex size-3.5 items-center justify-center rounded-full bg-destructive-soft text-destructive">
+                  <X class="size-2.5" strokeWidth={2.5} aria-hidden="true" />
+                </span>
+              ) : (
+                <span class="flex size-3.5 items-center justify-center rounded-full bg-success-soft text-success">
+                  <Check class="size-2.5" strokeWidth={2.5} aria-hidden="true" />
+                </span>
+              )}
+            </span>
+
+            <div class="min-w-0 flex-1">
+              <div
+                class={cn(
+                  "truncate text-[11.5px] leading-4",
+                  isRunning
+                    ? "font-medium text-foreground"
+                    : isFailed
+                      ? "font-medium text-destructive"
+                      : "text-muted-foreground",
+                )}
+              >
+                {step.title}
+              </div>
+              {showDetail ? (
+                <div
+                  class={cn(
+                    "mt-0.5 text-[11px] leading-snug text-muted-foreground/80",
+                    step.kind === "thought" ? "line-clamp-2 break-words" : "truncate",
+                  )}
+                >
+                  {step.kind === "thought" ? compactThoughtPreview(step.detail) : step.detail}
+                </div>
+              ) : null}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 const AssistantMessageCard = memo(function AssistantMessageCard({
   item,
   isSpeaking,
@@ -172,7 +288,8 @@ const AssistantMessageCard = memo(function AssistantMessageCard({
   onPlayText: (clipId: string, text: string) => void;
   onStopAudio: () => void;
 }) {
-  const hasThoughts = Boolean(item.thoughtText.trim());
+  const hasRunningStep = item.activitySteps.some((s) => s.status === "running");
+  const showActivity = item.pending && (!item.hasReplyText || hasRunningStep);
   const html = useMemo(
     () => (item.bodyMarkdown ? renderMarkdown(item.bodyMarkdown) : ""),
     [item.bodyMarkdown],
@@ -186,59 +303,14 @@ const AssistantMessageCard = memo(function AssistantMessageCard({
         item.pending && "is-pending",
       )}
     >
-      {item.statusText ? (
-        <div class="msg-status text-[11.5px] font-medium text-muted-foreground">{item.statusText}</div>
-      ) : null}
-
-      <details class="msg-thoughts rounded-md border border-border/80 bg-muted/70 px-2 py-1 text-[11.5px]" hidden={!hasThoughts}>
-        <summary class="cursor-pointer font-medium text-muted-foreground select-none">
-          {t("thoughtLabel", "Thought")}
-        </summary>
-        <div class="msg-thought-body mt-1 whitespace-pre-wrap break-words text-muted-foreground">
-          {item.thoughtText}
-        </div>
-      </details>
-
-      {item.tools.length > 0 ? (
-        <div class="msg-tools flex flex-col gap-1">
-          {item.tools.map((tool) => (
-            <div
-              key={tool.key}
-              class={cn(
-                "msg-tool-row flex flex-col gap-0.5 rounded-md border border-border/80 bg-muted/60 px-2 py-1 text-[11.5px]",
-                tool.status === "completed"
-                  ? "is-completed"
-                  : tool.status === "failed"
-                    ? "is-failed"
-                    : "is-running",
-              )}
-            >
-              <div class="flex items-center gap-1.5">
-                <Badge
-                  variant={
-                    tool.status === "completed"
-                      ? "success"
-                      : tool.status === "failed"
-                        ? "destructive"
-                        : "default"
-                  }
-                >
-                  {tool.status === "completed"
-                    ? t("toolCompleted", "Done")
-                    : tool.status === "failed"
-                      ? t("toolFailed", "Failed")
-                      : t("toolRunning", "Running")}
-                </Badge>
-                <span class="truncate font-medium text-foreground">{tool.title}</span>
-              </div>
-              {tool.detail ? (
-                <div class="whitespace-pre-wrap break-words text-[11px] text-muted-foreground">
-                  {tool.detail}
-                </div>
-              ) : null}
-            </div>
-          ))}
-        </div>
+      {showActivity ? (
+        <LiveActivityTimeline
+          steps={item.activitySteps}
+          pending={item.pending}
+          hasReplyText={item.hasReplyText}
+          statusText={item.statusText}
+          t={t}
+        />
       ) : null}
 
       {item.audioBlocks.length > 0 ? (

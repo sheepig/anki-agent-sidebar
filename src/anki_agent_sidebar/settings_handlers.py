@@ -76,6 +76,13 @@ def handle_settings_command(controller: Any, message: dict[str, Any]) -> bool:
             fields=fields_list,
         )
         controller._last_injected_card_key = None
+        if (
+            controller._last_prompt_card_id is None
+            and controller._client is not None
+            and controller._client.supports_system_prompt
+        ):
+            controller._session_id = None
+            controller._session_agents_md_injected = False
         push_settings_state(controller)
         push_notice(controller, "savedNotice")
     elif action == "browse_project_dir":

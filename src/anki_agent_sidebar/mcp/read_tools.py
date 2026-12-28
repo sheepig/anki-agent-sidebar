@@ -138,6 +138,28 @@ def _next_intervals_preview(mw: Any, col: Any) -> dict[str, str] | None:
         return None
 
 
+def _filter_requested_fields(
+    raw_fields: dict[str, str],
+    requested_fields: list[str] | None,
+) -> tuple[dict[str, str], list[str]]:
+    """Filter fields case-insensitively when specific field names are requested."""
+    if not requested_fields:
+        return (dict(raw_fields), [])
+    lower_map = {k.lower(): k for k in raw_fields}
+    selected: dict[str, str] = {}
+    missing: list[str] = []
+    for raw_name in requested_fields:
+        name = str(raw_name).strip()
+        if not name:
+            continue
+        matched = name if name in raw_fields else lower_map.get(name.lower())
+        if matched is None:
+            missing.append(name)
+        elif matched not in selected:
+            selected[matched] = raw_fields[matched]
+    return (selected, missing)
+
+
 def _build_snapshot_payload(
     snap: CardContextSnapshot,
     *,
@@ -146,13 +168,37 @@ def _build_snapshot_payload(
     include_revlog: bool = True,
     revlog_limit: int = 50,
     extra_card: Any = None,
+    requested_fields: list[str] | None = None,
 ) -> dict[str, Any]:
+    selected_fields, missing_fields = _filter_requested_fields(snap.fields, requested_fields)
+
+    if scope in {"fields", "auto"}:
+        payload: dict[str, Any] = {
+            "cardId": snap.card_id,
+            "noteId": snap.note_id,
+            "deckId": snap.deck_id,
+            "deckName": snap.deck_name,
+            "noteType": snap.note_type,
+            "phase": snap.phase,
+            "fields": selected_fields,
+            "tags": list(snap.tags),
+        }
+        if missing_fields:
+            payload["missingFields"] = missing_fields
+            payload["availableFields"] = list(snap.fields.keys())
+        if include_revlog:
+            if col is not None and getattr(col, "db", None) is not None:
+                payload["reviewHistory"] = _query_card_revlog(col, snap.card_id, revlog_limit)
+            else:
+                payload["reviewHistory"] = list(snap.review_history[-revlog_limit:]) if revlog_limit > 0 else []
+        return payload
+
     media_dir = _media_dir_for_col(col)
     left_val = int(getattr(extra_card, "left", 0)) if extra_card is not None else 0
     odid_val = int(getattr(extra_card, "odid", 0)) if extra_card is not None else 0
     odue_val = int(getattr(extra_card, "odue", 0)) if extra_card is not None else 0
 
-    payload: dict[str, Any] = {
+    payload = {
         "cardId": snap.card_id,
         "noteId": snap.note_id,
         "deckId": snap.deck_id,
@@ -162,8 +208,8 @@ def _build_snapshot_payload(
         "phase": snap.phase,
         "templateOrd": snap.template_ord,
         "templateName": snap.template_name,
-        "fields": dict(snap.fields),
-        "plainFields": {k: strip_html(v) for k, v in snap.fields.items()},
+        "fields": selected_fields,
+        "plainFields": {k: strip_html(v) for k, v in selected_fields.items()},
         "questionText": strip_html(snap.question_html),
         "answerText": strip_html(snap.answer_html),
         "tags": list(snap.tags),
@@ -183,6 +229,9 @@ def _build_snapshot_payload(
         },
         "mediaRefs": list(snap.media_refs),
     }
+    if missing_fields:
+        payload["missingFields"] = missing_fields
+        payload["availableFields"] = list(snap.fields.keys())
 
     if scope != "compact":
         payload["questionHtml"] = snap.question_html
@@ -222,9 +271,13 @@ def execute_get_current_card(controller: Any, arguments: dict[str, Any]) -> tupl
     col = getattr(controller._mw, "col", None)
     reviewer = getattr(controller._mw, "reviewer", None)
     live_card = getattr(reviewer, "card", None) if reviewer is not None else None
-    scope = str(arguments.get("scope", "full") or "full").strip().lower()
-    include_revlog = bool(arguments.get("includeReviewHistory", True))
+    scope = str(arguments.get("scope", "fields") or "fields").strip().lower()
+    if scope not in {"fields", "compact", "full", "auto"}:
+        scope = "fields"
+    include_revlog = bool(arguments.get("includeReviewHistory", False))
     revlog_limit = _clamp_int(arguments.get("reviewHistoryLimit", 50), 50, 0, 500)
+    raw_fields = arguments.get("fields")
+    requested_fields = [str(f) for f in raw_fields] if isinstance(raw_fields, list) else None
 
     result = _build_snapshot_payload(
         snap,
@@ -233,12 +286,14 @@ def execute_get_current_card(controller: Any, arguments: dict[str, Any]) -> tupl
         include_revlog=include_revlog,
         revlog_limit=revlog_limit,
         extra_card=live_card,
+        requested_fields=requested_fields,
     )
     result["hasActiveCard"] = True
     result["reviewerState"] = mw_state
-    next_intervals = _next_intervals_preview(controller._mw, col)
-    if next_intervals:
-        result["nextIntervals"] = next_intervals
+    if scope == "full":
+        next_intervals = _next_intervals_preview(controller._mw, col)
+        if next_intervals:
+            result["nextIntervals"] = next_intervals
     return (result, False)
 
 
