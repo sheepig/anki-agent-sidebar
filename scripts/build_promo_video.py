@@ -18,6 +18,7 @@ Outputs:
 
 from __future__ import annotations
 
+import argparse
 import json
 import math
 import os
@@ -39,10 +40,12 @@ from promo_renderer import (  # noqa: E402
     ClickCue,
     CursorWaypoint,
     StepCallout,
+    SubtitleCue,
     ZoomCue,
     ffprobe_duration,
     render_guided_scene,
     render_static_graphics,
+    write_srt,
 )
 
 REPO_ROOT = SCRIPTS_DIR.parent
@@ -60,6 +63,7 @@ MEDIA_DIR = REPO_ROOT / "docs" / "media"
 SCREENSHOTS_DIR = MEDIA_DIR / "screenshots"
 PREVIEWS_DIR = MEDIA_DIR / "previews"
 YOUTUBE_MP4 = MEDIA_DIR / "anki_agent_sidebar_promo_youtube.mp4"
+YOUTUBE_SRT = MEDIA_DIR / "anki_agent_sidebar_promo_youtube.en.srt"
 THUMBNAIL_PNG = MEDIA_DIR / "youtube_thumbnail.png"
 
 
@@ -80,7 +84,7 @@ def _say_wav(text: str, voice: str, out_wav: Path, *, rate: int = 178) -> float:
             "-i",
             str(tmp_aiff),
             "-af",
-            "highpass=f=85,lowpass=f=11000,loudnorm=I=-16:TP=-1.5:LRA=11",
+            "silenceremove=start_periods=1:start_threshold=-45dB:stop_periods=-1:stop_duration=0.15:stop_threshold=-45dB,highpass=f=85,lowpass=f=11000,loudnorm=I=-16:TP=-1.5:LRA=11",
             "-ar",
             "48000",
             "-ac",
@@ -92,6 +96,31 @@ def _say_wav(text: str, voice: str, out_wav: Path, *, rate: int = 178) -> float:
     )
     tmp_aiff.unlink(missing_ok=True)
     return ffprobe_duration(out_wav)
+
+
+def _validate_non_overlapping_speech(
+    speech_tracks: list[tuple[str, Path, float, float]],
+    total_dur: float,
+    *,
+    min_gap_s: float = 0.12,
+) -> None:
+    ordered = sorted(speech_tracks, key=lambda item: item[2])
+    prev_name = ""
+    prev_end = -1.0
+    for name, path, start_s, _vol in ordered:
+        dur = ffprobe_duration(path)
+        end_s = start_s + dur
+        if prev_end >= 0.0 and start_s < prev_end + min_gap_s:
+            raise RuntimeError(
+                f"Audio overlap detected: {prev_name} ends at {prev_end:.3f}s, "
+                f"but {name} starts at {start_s:.3f}s (gap {start_s - prev_end:.3f}s < {min_gap_s:.2f}s)"
+            )
+        if end_s > total_dur + 0.05:
+            raise RuntimeError(
+                f"Audio overrun detected: {name} ends at {end_s:.3f}s > video duration {total_dur:.3f}s"
+            )
+        prev_name = name
+        prev_end = end_s
 
 
 def _normalize_clip_audio(src_wav: Path, dst_wav: Path) -> float:
@@ -265,25 +294,162 @@ def _pt(scene_info: dict[str, Any], key: str, default: tuple[float, float]) -> t
     return default
 
 
-def main() -> int:
+def _build_youtube_subtitles(
+    speech_tracks: list[tuple[str, Path, float, float]],
+) -> list[SubtitleCue]:
+    """Build millisecond-synced English SRT cues directly from the actual spoken audio tracks."""
+    spans: dict[str, tuple[float, float]] = {}
+    for name, path, start_s, _vol in speech_tracks:
+        dur = ffprobe_duration(path)
+        spans[name] = (start_s, start_s + dur)
+
+    intro_s, intro_e = spans["vo_intro"]
+    s0a_s, s0a_e = spans["vo_s0_a"]
+    s0b_s, s0b_e = spans["vo_s0_b"]
+    s0c_s, s0c_e = spans["vo_s0_c"]
+    s1a_s, s1a_e = spans["vo_s1_a"]
+    jp_s, jp_e = spans["jp_clip"]
+    s1b_s, s1b_e = spans["vo_s1_b"]
+    s2a_s, s2a_e = spans["vo_s2_a"]
+    en_s, en_e = spans["en_clip"]
+    s2b_s, s2b_e = spans["vo_s2_b"]
+    s2c_s, s2c_e = spans["vo_s2_c"]
+    s3a_s, s3a_e = spans["vo_s3_a"]
+    outro_s, outro_e = spans["vo_outro"]
+
+    s0a_mid = s0a_s + (s0a_e - s0a_s) * 0.34
+    s0b_mid = s0b_s + (s0b_e - s0b_s) * 0.50
+    s0c_mid = s0c_s + (s0c_e - s0c_s) * 0.45
+    s1a_mid = s1a_s + (s1a_e - s1a_s) * 0.32
+    en_mid = en_s + (en_e - en_s) * 0.45
+    s3a_mid = s3a_s + (s3a_e - s3a_s) * 0.31
+
+    return [
+        SubtitleCue(intro_s, intro_e, ("Meet Anki Agent Sidebar — your AI study partner inside Anki.",)),
+        SubtitleCue(s0a_s, s0a_mid - 0.03, ("Built on the open ACP protocol,",)),
+        SubtitleCue(s0a_mid + 0.03, s0a_e, ("it connects 16+ local AI agents and Magpie right inside Anki.",)),
+        SubtitleCue(s0b_s, s0b_mid - 0.03, ("Unlike static flashcards, your agent adapts how you study —",)),
+        SubtitleCue(s0b_mid + 0.03, s0b_e, ("creating custom quick-action buttons and updating card notes safely.",)),
+        SubtitleCue(s0c_s, s0c_mid - 0.03, ("Because all chats stay in your own agent and deck workspace,",)),
+        SubtitleCue(s0c_mid + 0.03, s0c_e, ("it remembers your progress and frequent questions to shape your study plan.",)),
+        SubtitleCue(s1a_s, s1a_mid - 0.03, ("Here are three study examples.",)),
+        SubtitleCue(s1a_mid + 0.03, s1a_e, ("First, Japanese immersion: speak with the mic, then press Play.",)),
+        SubtitleCue(
+            jp_s,
+            jp_e,
+            (
+                "[Japanese Card Audio] 窓際の席が空いていたら、そこに座りたいんですが。",
+                '("If there\'s a window seat available, I\'d love to sit there.")',
+            ),
+        ),
+        SubtitleCue(s1b_s, s1b_e, ("Apply the diff with native Undo.",)),
+        SubtitleCue(s2a_s, s2a_e, ("Next, blind English drills. Click Listening Quiz.",)),
+        SubtitleCue(
+            en_s,
+            en_mid,
+            ('[English Card Audio] "The client\'s ambiguous reply left the design team unsure',),
+        ),
+        SubtitleCue(
+            en_mid,
+            en_e,
+            ('whether to ship the prototype on Friday or wait for another review."',),
+        ),
+        SubtitleCue(s2b_s, s2b_e, ("Check the transcript, then take a grammar drill.",)),
+        SubtitleCue(s2c_s, s2c_e, ("AI checks your history, flips the card, and rates it Good.",)),
+        SubtitleCue(s3a_s, s3a_mid - 0.03, ("Finally, legal statute recitation.",)),
+        SubtitleCue(
+            s3a_mid + 0.03,
+            s3a_e,
+            (
+                "Type the Fourth Amendment from memory for a clause-by-clause audit",
+                "and automatic card flip via MCP.",
+            ),
+        ),
+        SubtitleCue(outro_s, outro_e, ("16+ ACP agents, Magpie gateway, and 20 languages — open source.",)),
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Build Anki Agent Sidebar promo video, subtitles, and GIF previews.")
+    parser.add_argument(
+        "--youtube-only",
+        action="store_true",
+        help="Only render the subtitled YouTube MP4 and .en.srt without modifying GIFs, thumbnail, or screenshots.",
+    )
+    args = parser.parse_args(argv)
+
     BUILD_DIR.mkdir(parents=True, exist_ok=True)
     PREVIEWS_DIR.mkdir(parents=True, exist_ok=True)
     timeline = json.loads(TIMELINE_JSON.read_text(encoding="utf-8"))
+    thumb_target = (BUILD_DIR / "graphics" / "youtube_thumbnail.png") if args.youtube_only else THUMBNAIL_PNG
     graphics = render_static_graphics(
         BUILD_DIR / "graphics",
         screenshots_dir=SCREENSHOTS_DIR,
-        thumbnail_png=THUMBNAIL_PNG,
+        thumbnail_png=thumb_target,
     )
 
     intro_dur = 4.6
     outro_dur = 5.4
     seg_intro = BUILD_DIR / "seg_intro.mp4"
-    seg_s1 = BUILD_DIR / "seg_s1_guided.mp4"
-    seg_s2 = BUILD_DIR / "seg_s2_guided.mp4"
-    seg_s3 = BUILD_DIR / "seg_s3_guided.mp4"
+    seg_s0_yt = BUILD_DIR / "seg_s0_yt.mp4"
+    seg_s1_yt = BUILD_DIR / "seg_s1_yt.mp4"
+    seg_s2_yt = BUILD_DIR / "seg_s2_yt.mp4"
+    seg_s3_yt = BUILD_DIR / "seg_s3_yt.mp4"
     seg_outro = BUILD_DIR / "seg_outro.mp4"
     _make_static_segment(graphics["intro"], intro_dur, seg_intro)
     _make_static_segment(graphics["outro"], outro_dur, seg_outro)
+
+    # ---- Build Guided Scene 0: Product Overview & Settings Tour ----
+    s0 = timeline["scene0_overview"]
+    s0m = s0["markers"]
+    s0_agent = _pt(s0, "agent_btn", (0.798, 0.148))
+    s0_settings = _pt(s0, "settings_btn", (0.980, 0.060))
+    s0_modes = _pt(s0, "tab_modes", (0.940, 0.053))
+    s0_project = _pt(s0, "tab_project", (0.720, 0.053))
+    s0_prompts = _pt(s0, "tab_prompts", (0.830, 0.053))
+
+    s0_clicks = [
+        ClickCue(s0m["open_agents"], s0_agent[0], s0_agent[1], "Agents"),
+        ClickCue(s0m["open_settings"], s0_settings[0], s0_settings[1], "Settings"),
+        ClickCue(s0m["open_modes"], s0_modes[0], s0_modes[1], "Templates"),
+        ClickCue(s0m["open_project"], s0_project[0], s0_project[1], "Project"),
+        ClickCue(s0m["open_prompts"], s0_prompts[0], s0_prompts[1], "Prompts"),
+    ]
+    s0_waypoints = [
+        CursorWaypoint(0.0, 0.54, 0.36),
+        CursorWaypoint(s0m["open_agents"] - 0.15, s0_agent[0], s0_agent[1]),
+        CursorWaypoint(s0m["open_agents"] + 1.8, 0.80, 0.36),
+        CursorWaypoint(s0m["open_settings"] - 0.25, s0_settings[0], s0_settings[1]),
+        CursorWaypoint(s0m["open_modes"] - 0.12, s0_modes[0], s0_modes[1]),
+        CursorWaypoint(s0m["scroll_modes"] + 0.6, 0.82, 0.44),
+        CursorWaypoint(s0m["open_project"] - 0.20, s0_project[0], s0_project[1]),
+        CursorWaypoint(s0m["scroll_project"] + 0.8, 0.82, 0.54),
+        CursorWaypoint(s0m["open_prompts"] - 0.20, s0_prompts[0], s0_prompts[1]),
+        CursorWaypoint(s0["durationSec"] - 0.4, 0.82, 0.42),
+    ]
+    s0_callouts = [
+        StepCallout(s0m["open_agents"] - 0.35, s0m["open_settings"] - 0.15, "1/4", "16+ ACP Agents & Magpie", "Connect Claude Code, Codex, Gemini CLI & Magpie gateway right inside Anki.", "ACP Agents & Magpie"),
+        StepCallout(s0m["open_modes"] - 0.15, s0m["open_project"] - 0.15, "2/4", "Custom Modes & Quick Actions", "Go beyond static cards — tailor study flows, {{Field}} buttons & safe note edits.", "Custom Quick Actions"),
+        StepCallout(s0m["open_project"] - 0.10, s0m["open_prompts"] - 0.15, "3/4", "14 MCP Tools & Deck Workspace", "Read live cards & revlog, auto-flip/rate, and bind each deck to a local folder.", "14 MCP Tools & Deck"),
+        StepCallout(s0m["open_prompts"] - 0.10, s0["durationSec"] - 0.20, "4/4", "Persistent Memory & AGENTS.md", "Chats stay in your own agent so it tracks progress & recurring questions.", "Memory & AGENTS.md"),
+    ]
+    d0 = render_guided_scene(
+        src_mp4=Path(s0["path"]),
+        src_w=int(s0["width"]),
+        src_h=int(s0["height"]),
+        fps=int(s0["fps"]),
+        out_mp4=seg_s0_yt,
+        chapter_tag="00",
+        chapter_title="Overview · ACP Agents & Settings",
+        compact_chapter_title="Overview & Settings",
+        callout_layout="top_left",
+        left_panel_width=620,
+        left_panel_heading="Why Anki Agent Sidebar?",
+        waypoints=s0_waypoints,
+        clicks=s0_clicks,
+        zooms=[],
+        callouts=s0_callouts,
+    )
 
     # ---- Build Guided Scene 1: Japanese Immersion ----
     s1 = timeline["scene1_japanese"]
@@ -314,18 +480,20 @@ def main() -> int:
         ZoomCue(s1m["apply_patch"] - 0.5, s1m["apply_patch"] - 0.08, s1m["apply_patch"] + 0.8, s1m["flip_card"] + 0.35, 1.38, 0.79, 0.47),
     ]
     s1_callouts = [
-        StepCallout(s1m["voice_click"] - 0.5, s1m["user_voice_sent"] + 0.9, "1/3", "Click Mic · Speak Japanese (ACP Voice)", "Record voice directly in the sidebar when supported by the ACP agent"),
-        StepCallout(s1m["jp_audio_play"] - 0.5, s1m["jp_audio_play"] + 2.1, "2/3", "Click Play · Shadow Natural Japanese", "Anki native TTS audio card with 0.8x / 1x / 1.2x speed controls"),
-        StepCallout(s1m["apply_patch"] - 0.5, s1["durationSec"] - 0.3, "3/3", "Click Apply to Card · Safe Diff + Undo", "Preview field changes & tags before updating Anki (Cmd+Z / Ctrl+Z)"),
+        StepCallout(s1m["voice_click"] - 0.5, s1m["user_voice_sent"] + 0.9, "1/3", "Click Mic · Speak Japanese (ACP Voice)", "Record voice directly in the sidebar when supported by the ACP agent", "ACP Voice Input"),
+        StepCallout(s1m["jp_audio_play"] - 0.5, s1m["jp_audio_play"] + 2.1, "2/3", "Click Play · Shadow Natural Japanese", "Anki native TTS audio card with 0.8x / 1x / 1.2x speed controls", "TTS Shadowing"),
+        StepCallout(s1m["apply_patch"] - 0.5, s1["durationSec"] - 0.3, "3/3", "Click Apply to Card · Safe Diff + Undo", "Preview field changes & tags before updating Anki (Cmd+Z / Ctrl+Z)", "Safe Diff + Undo"),
     ]
     d1 = render_guided_scene(
         src_mp4=Path(s1["path"]),
         src_w=int(s1["width"]),
         src_h=int(s1["height"]),
         fps=int(s1["fps"]),
-        out_mp4=seg_s1,
+        out_mp4=seg_s1_yt,
         chapter_tag="01",
         chapter_title="Japanese Immersion · English Learner",
+        compact_chapter_title="Japanese Immersion",
+        callout_layout="top_left",
         waypoints=s1_waypoints,
         clicks=s1_clicks,
         zooms=s1_zooms,
@@ -376,20 +544,22 @@ def main() -> int:
         ZoomCue(s2m["click_grammar_quiz"] - 0.3, s2m["click_grammar_quiz"] - 0.05, s2m["user_answer_a"] + 0.3, s2m["user_answer_a"] + 0.85, 1.30, 0.79, 0.75),
     ]
     s2_callouts = [
-        StepCallout(s2m["click_listening_quiz"] - 0.45, s2m["click_listening_quiz"] + 1.0, "1/5", "Blind Front · Click「出听力题」", "Card hides the word & meaning — AI generates a spoiler-free listening quiz"),
-        StepCallout(s2m["en_listening_audio"] - 0.4, s2m["en_listening_audio"] + 3.0, "2/5", "Click「播放」· Listen with Hidden Script", "Card stays unflipped and transcript stays collapsed until you answer"),
-        StepCallout(s2m["reveal_transcript"] - 0.4, s2m["click_grammar_quiz"] - 0.35, "3/5", "Click「查看原文」· Check Spoken Script", "Instant grading in Chinese while keeping the target card hidden"),
-        StepCallout(s2m["click_grammar_quiz"] - 0.35, s2m["user_answer_a"] + 0.65, "4/5", "Click「出语法题」· Confusable Word Quiz", "Answer A before flipping — AI tests both listening & grammar mastery"),
-        StepCallout(s2m["ai_flip_and_eval"] - 0.8, s2["durationSec"] - 0.2, "5/5", "AI Evaluates Mastery · Auto-Flip & Rate Good", "MCP flips to reveal the answer, then rates Good (3) & advances"),
+        StepCallout(s2m["click_listening_quiz"] - 0.45, s2m["click_listening_quiz"] + 1.0, "1/5", "Blind Front · Click「出听力题」", "Card hides the word & meaning — AI generates a spoiler-free listening quiz", "Blind Listening Quiz"),
+        StepCallout(s2m["en_listening_audio"] - 0.4, s2m["en_listening_audio"] + 3.0, "2/5", "Click「播放」· Listen with Hidden Script", "Card stays unflipped and transcript stays collapsed until you answer", "Hidden-Script Audio"),
+        StepCallout(s2m["reveal_transcript"] - 0.4, s2m["click_grammar_quiz"] - 0.35, "3/5", "Click「查看原文」· Check Spoken Script", "Instant grading in Chinese while keeping the target card hidden", "Reveal Transcript"),
+        StepCallout(s2m["click_grammar_quiz"] - 0.35, s2m["user_answer_a"] + 0.65, "4/5", "Click「出语法题」· Confusable Word Quiz", "Answer A before flipping — AI tests both listening & grammar mastery", "Grammar Word Drill"),
+        StepCallout(s2m["ai_flip_and_eval"] - 0.8, s2["durationSec"] - 0.2, "5/5", "AI Evaluates Mastery · Auto-Flip & Rate Good", "MCP flips to reveal the answer, then rates Good (3) & advances", "MCP Auto-Flip & Rate"),
     ]
     d2 = render_guided_scene(
         src_mp4=Path(s2["path"]),
         src_w=int(s2["width"]),
         src_h=int(s2["height"]),
         fps=int(s2["fps"]),
-        out_mp4=seg_s2,
+        out_mp4=seg_s2_yt,
         chapter_tag="02",
         chapter_title="Blind English Quizzes · AI Flip & Rating",
+        compact_chapter_title="Blind Vocab Quizzes",
+        callout_layout="top_left",
         waypoints=s2_waypoints,
         clicks=s2_clicks,
         zooms=s2_zooms,
@@ -422,18 +592,20 @@ def main() -> int:
         ZoomCue(s3m["audit_ready"] - 0.45, s3m["audit_ready"] - 0.05, s3m["audit_ready"] + 2.2, s3m["audit_ready"] + 2.9, 1.34, 0.81, 0.54),
     ]
     s3_callouts = [
-        StepCallout(s3m["type_recitation"] - 0.45, s3m["send_click"] + 0.9, "1/3", "Type & Send · Recite Fourth Amendment", "Spoiler-free check while the Anki card stays on the Question side"),
-        StepCallout(s3m["audit_ready"] - 0.5, s3m["audit_ready"] + 2.8, "2/3", "Clause-by-Clause Audit via MCP", "Agent reads the hidden card and flags omitted Oath & Particularity wording"),
-        StepCallout(s3m["audit_ready"] + 2.9, s3["durationSec"] - 0.3, "3/3", "Auto-Flip via MCP · Compare Side by Side", "Agent calls reviewer_action to flip the card with highlighted statute"),
+        StepCallout(s3m["type_recitation"] - 0.45, s3m["send_click"] + 0.9, "1/3", "Type & Send · Recite Fourth Amendment", "Spoiler-free check while the Anki card stays on the Question side", "Recite From Memory"),
+        StepCallout(s3m["audit_ready"] - 0.5, s3m["audit_ready"] + 2.8, "2/3", "Clause-by-Clause Audit via MCP", "Agent reads the hidden card and flags omitted Oath & Particularity wording", "MCP Clause Audit"),
+        StepCallout(s3m["audit_ready"] + 2.9, s3["durationSec"] - 0.3, "3/3", "Auto-Flip via MCP · Compare Side by Side", "Agent calls reviewer_action to flip the card with highlighted statute", "MCP Auto-Flip"),
     ]
     d3 = render_guided_scene(
         src_mp4=Path(s3["path"]),
         src_w=int(s3["width"]),
         src_h=int(s3["height"]),
         fps=int(s3["fps"]),
-        out_mp4=seg_s3,
+        out_mp4=seg_s3_yt,
         chapter_tag="03",
         chapter_title="Legal Statute Recitation · English UI",
+        compact_chapter_title="Statute Recitation",
+        callout_layout="top_left",
         waypoints=s3_waypoints,
         clicks=s3_clicks,
         zooms=s3_zooms,
@@ -442,7 +614,8 @@ def main() -> int:
 
     # ---- Concatenate with smooth crossfades ----
     xf = 0.5
-    off1 = intro_dur - xf
+    off0 = intro_dur - xf
+    off1 = off0 + d0 - xf
     off2 = off1 + d1 - xf
     off3 = off2 + d2 - xf
     off4 = off3 + d3 - xf
@@ -450,10 +623,11 @@ def main() -> int:
 
     master_video_silent = BUILD_DIR / "master_guided_silent.mp4"
     filter_xfade = (
-        f"[0:v][1:v]xfade=transition=fade:duration={xf}:offset={off1:.3f}[v1];"
-        f"[v1][2:v]xfade=transition=fade:duration={xf}:offset={off2:.3f}[v2];"
-        f"[v2][3:v]xfade=transition=fade:duration={xf}:offset={off3:.3f}[v3];"
-        f"[v3][4:v]xfade=transition=fade:duration={xf}:offset={off4:.3f},format=yuv420p[vout]"
+        f"[0:v][1:v]xfade=transition=fade:duration={xf}:offset={off0:.3f}[v0];"
+        f"[v0][2:v]xfade=transition=fade:duration={xf}:offset={off1:.3f}[v1];"
+        f"[v1][3:v]xfade=transition=fade:duration={xf}:offset={off2:.3f}[v2];"
+        f"[v2][4:v]xfade=transition=fade:duration={xf}:offset={off3:.3f}[v3];"
+        f"[v3][5:v]xfade=transition=fade:duration={xf}:offset={off4:.3f},format=yuv420p[vout]"
     )
     _run(
         [
@@ -464,11 +638,13 @@ def main() -> int:
             "-i",
             str(seg_intro),
             "-i",
-            str(seg_s1),
+            str(seg_s0_yt),
             "-i",
-            str(seg_s2),
+            str(seg_s1_yt),
             "-i",
-            str(seg_s3),
+            str(seg_s2_yt),
+            "-i",
+            str(seg_s3_yt),
             "-i",
             str(seg_outro),
             "-filter_complex",
@@ -491,6 +667,9 @@ def main() -> int:
     vo_dir = BUILD_DIR / "vo"
     vo_dir.mkdir(parents=True, exist_ok=True)
     vo_intro = vo_dir / "vo_intro.wav"
+    vo_s0_a = vo_dir / "vo_s0_a.wav"
+    vo_s0_b = vo_dir / "vo_s0_b.wav"
+    vo_s0_c = vo_dir / "vo_s0_c.wav"
     vo_s1_a = vo_dir / "vo_s1_a.wav"
     vo_s1_b = vo_dir / "vo_s1_b.wav"
     vo_s2_a = vo_dir / "vo_s2_a.wav"
@@ -502,75 +681,116 @@ def main() -> int:
     _generate_ui_click_wav(click_wav)
 
     _say_wav(
-        "Meet Anki Agent Sidebar — a step-by-step look at your multimodal AI study partner inside Anki Desktop.",
+        "Meet Anki Agent Sidebar — your AI study partner inside Anki.",
         "Samantha",
         vo_intro,
-        rate=184,
+        rate=192,
     )
     _say_wav(
-        "Example one: Japanese immersion. Click the microphone to send your voice, then click Play to shadow natural Japanese.",
+        "Built on the open ACP protocol, it connects 16-plus local AI agents and Magpie right inside Anki.",
+        "Samantha",
+        vo_s0_a,
+        rate=190,
+    )
+    _say_wav(
+        "Unlike static flashcards, your agent adapts how you study — creating custom quick-action buttons and updating card notes safely.",
+        "Samantha",
+        vo_s0_b,
+        rate=190,
+    )
+    _say_wav(
+        "Because all chats stay in your own agent and deck workspace, it remembers your progress and frequent questions to shape your study plan.",
+        "Samantha",
+        vo_s0_c,
+        rate=190,
+    )
+    _say_wav(
+        "Here are three study examples. First, Japanese immersion: speak with the mic, then press Play.",
         "Samantha",
         vo_s1_a,
+        rate=196,
+    )
+    _say_wav(
+        "Apply the diff with native Undo.",
+        "Samantha",
+        vo_s1_b,
+        rate=196,
+    )
+    _say_wav(
+        "Next, blind English drills. Click Listening Quiz.",
+        "Samantha",
+        vo_s2_a,
+        rate=196,
+    )
+    _say_wav(
+        "Check the transcript, then take a grammar drill.",
+        "Samantha",
+        vo_s2_b,
+        rate=194,
+    )
+    _say_wav(
+        "AI checks your history, flips the card, and rates it Good.",
+        "Samantha",
+        vo_s2_c,
+        rate=194,
+    )
+    _say_wav(
+        "Finally, legal statute recitation. Type the Fourth Amendment from memory for a clause-by-clause audit and automatic card flip via MCP.",
+        "Samantha",
+        vo_s3_a,
         rate=188,
     )
     _say_wav(
-        "Click Apply to Card to save the grammar note with native Undo.",
-        "Samantha",
-        vo_s1_b,
-        rate=186,
-    )
-    _say_wav(
-        "Example two: blind English vocabulary drills. The card front hides the answer — click Listening Quiz and press Play.",
-        "Samantha",
-        vo_s2_a,
-        rate=192,
-    )
-    _say_wav(
-        "Reply B, inspect the transcript, and take a confusable-word grammar drill.",
-        "Samantha",
-        vo_s2_b,
-        rate=192,
-    )
-    _say_wav(
-        "Then the agent evaluates your holistic mastery, automatically flips the card to reveal the answer, and rates it Good via MCP.",
-        "Samantha",
-        vo_s2_c,
-        rate=192,
-    )
-    _say_wav(
-        "Example three: legal statute recitation. Type the Fourth Amendment from memory for a clause-by-clause audit and automatic card flip via MCP.",
-        "Samantha",
-        vo_s3_a,
-        rate=186,
-    )
-    _say_wav(
-        "Supports sixteen plus ACP agents, Magpie gateway, and twenty languages. Open source for Anki Desktop.",
+        "Sixteen-plus ACP agents, Magpie gateway, and twenty languages — open source.",
         "Samantha",
         vo_outro,
-        rate=182,
+        rate=194,
     )
 
     jp_clip_norm = vo_dir / "jp_clip.wav"
     en_clip_norm = vo_dir / "en_clip.wav"
-    _normalize_clip_audio(AUDIO_DIR / "jp_sentence.wav", jp_clip_norm)
-    _normalize_clip_audio(AUDIO_DIR / "en_listening.wav", en_clip_norm)
+    jp_dur = _normalize_clip_audio(AUDIO_DIR / "jp_sentence.wav", jp_clip_norm)
+    en_dur = _normalize_clip_audio(AUDIO_DIR / "en_listening.wav", en_clip_norm)
 
     pad_wav = vo_dir / "ambient_pad.wav"
     _generate_ambient_pad(pad_wav, total_video_dur + 0.5)
 
-    audio_events: list[tuple[Path, float, float]] = [
-        (pad_wav, 0.0, 0.82),
-        (vo_intro, 0.30, 1.0),
-        (vo_s1_a, off1 + 0.25, 1.0),
-        (jp_clip_norm, off1 + s1m["jp_audio_play"] + 0.15, 1.0),
-        (vo_s1_b, off1 + s1m["apply_patch"] - 0.1, 1.0),
-        (vo_s2_a, off2 + 0.15, 1.0),
-        (en_clip_norm, off2 + s2m["en_listening_audio"] + 0.20, 1.0),
-        (vo_s2_b, off2 + s2m["reveal_transcript"] - 0.15, 1.0),
-        (vo_s2_c, off2 + s2m["user_answer_a"] + 0.35, 1.0),
-        (vo_s3_a, off3 + 0.25, 1.0),
-        (vo_outro, off4 + 0.40, 1.0),
+    jp_start = off1 + s1m["jp_audio_play"] + 0.15
+    jp_end = jp_start + jp_dur
+    en_start = off2 + s2m["en_listening_audio"] + 0.20
+    en_end = en_start + en_dur
+
+    s0a_dur = ffprobe_duration(vo_s0_a)
+    s0b_dur = ffprobe_duration(vo_s0_b)
+    s0a_start = off0 + 0.12
+    s0b_start = s0a_start + s0a_dur + 0.24
+    s0c_start = s0b_start + s0b_dur + 0.24
+
+    speech_tracks: list[tuple[str, Path, float, float]] = [
+        ("vo_intro", vo_intro, 0.20, 1.0),
+        ("vo_s0_a", vo_s0_a, s0a_start, 1.0),
+        ("vo_s0_b", vo_s0_b, s0b_start, 1.0),
+        ("vo_s0_c", vo_s0_c, s0c_start, 1.0),
+        ("vo_s1_a", vo_s1_a, off1 + 0.25, 1.0),
+        ("jp_clip", jp_clip_norm, jp_start, 1.0),
+        ("vo_s1_b", vo_s1_b, max(off1 + s1m["flip_card"] + 0.40, jp_end + 0.20), 1.0),
+        ("vo_s2_a", vo_s2_a, off2 + 0.12, 1.0),
+        ("en_clip", en_clip_norm, en_start, 1.0),
+        ("vo_s2_b", vo_s2_b, en_end + 0.28, 1.0),
+        ("vo_s2_c", vo_s2_c, max(off2 + s2m["user_answer_a"] + 0.30, en_end + 3.50), 1.0),
+        ("vo_s3_a", vo_s3_a, off3 + 0.35, 1.0),
+        ("vo_outro", vo_outro, off4 + 0.06, 1.0),
     ]
+    _validate_non_overlapping_speech(speech_tracks, total_video_dur)
+    subtitles = _build_youtube_subtitles(speech_tracks)
+    write_srt(subtitles, YOUTUBE_SRT)
+
+    audio_events: list[tuple[Path, float, float]] = [
+        (pad_wav, 0.0, 0.72),
+        *[(path, start_s, vol) for _name, path, start_s, vol in speech_tracks],
+    ]
+    for c in s0_clicks:
+        audio_events.append((click_wav, off0 + c.t, 0.85))
     for c in s1_clicks:
         audio_events.append((click_wav, off1 + c.t, 0.85))
     for c in s2_clicks:
@@ -617,16 +837,61 @@ def main() -> int:
     )
     _run(cmd)
 
-    # Export guided GitHub README GIF previews (with cursor, zoom, ripples & callouts!)
-    _export_github_gif(seg_s1, PREVIEWS_DIR / "demo_japanese.gif")
-    _export_github_gif(seg_s2, PREVIEWS_DIR / "demo_english_quiz.gif")
-    _export_github_gif(seg_s3, PREVIEWS_DIR / "demo_law_statute.gif")
-    _optimize_readme_screenshots()
+    if not args.youtube_only:
+        # Export guided GitHub README GIF previews with full bottom-left step callouts
+        seg_s1_gif = BUILD_DIR / "seg_s1_guided.mp4"
+        seg_s2_gif = BUILD_DIR / "seg_s2_guided.mp4"
+        seg_s3_gif = BUILD_DIR / "seg_s3_guided.mp4"
+        render_guided_scene(
+            src_mp4=Path(s1["path"]),
+            src_w=int(s1["width"]),
+            src_h=int(s1["height"]),
+            fps=int(s1["fps"]),
+            out_mp4=seg_s1_gif,
+            chapter_tag="01",
+            chapter_title="Japanese Immersion · English Learner",
+            waypoints=s1_waypoints,
+            clicks=s1_clicks,
+            zooms=s1_zooms,
+            callouts=s1_callouts,
+        )
+        render_guided_scene(
+            src_mp4=Path(s2["path"]),
+            src_w=int(s2["width"]),
+            src_h=int(s2["height"]),
+            fps=int(s2["fps"]),
+            out_mp4=seg_s2_gif,
+            chapter_tag="02",
+            chapter_title="Blind English Quizzes · AI Flip & Rating",
+            waypoints=s2_waypoints,
+            clicks=s2_clicks,
+            zooms=s2_zooms,
+            callouts=s2_callouts,
+        )
+        render_guided_scene(
+            src_mp4=Path(s3["path"]),
+            src_w=int(s3["width"]),
+            src_h=int(s3["height"]),
+            fps=int(s3["fps"]),
+            out_mp4=seg_s3_gif,
+            chapter_tag="03",
+            chapter_title="Legal Statute Recitation · English UI",
+            waypoints=s3_waypoints,
+            clicks=s3_clicks,
+            zooms=s3_zooms,
+            callouts=s3_callouts,
+        )
+        _export_github_gif(seg_s1_gif, PREVIEWS_DIR / "demo_japanese.gif")
+        _export_github_gif(seg_s2_gif, PREVIEWS_DIR / "demo_english_quiz.gif")
+        _export_github_gif(seg_s3_gif, PREVIEWS_DIR / "demo_law_statute.gif")
+        _optimize_readme_screenshots()
 
     final_dur = ffprobe_duration(YOUTUBE_MP4)
     print(f"GUIDED YOUTUBE PROMO READY: {YOUTUBE_MP4} ({final_dur:.2f}s, {YOUTUBE_MP4.stat().st_size / (1024 * 1024):.2f} MB)")
-    for p in sorted(PREVIEWS_DIR.glob("*.gif")):
-        print(f"GUIDED GIF READY: {p} ({p.stat().st_size / (1024 * 1024):.2f} MB)")
+    print(f"YOUTUBE SRT READY: {YOUTUBE_SRT} ({len(subtitles)} cues)")
+    if not args.youtube_only:
+        for p in sorted(PREVIEWS_DIR.glob("*.gif")):
+            print(f"GUIDED GIF READY: {p} ({p.stat().st_size / (1024 * 1024):.2f} MB)")
     return 0
 
 

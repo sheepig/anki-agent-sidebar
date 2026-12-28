@@ -1,0 +1,77 @@
+1
+00:00:00,200 --> 00:00:03,914
+Meet Anki Agent Sidebar — your AI study partner inside Anki.
+
+2
+00:00:04,220 --> 00:00:06,242
+Built on the open ACP protocol,
+
+3
+00:00:06,302 --> 00:00:10,257
+it connects 16+ local AI agents and Magpie right inside Anki.
+
+4
+00:00:10,497 --> 00:00:13,928
+Unlike static flashcards, your agent adapts how you study —
+
+5
+00:00:13,988 --> 00:00:17,419
+creating custom quick-action buttons and updating card notes safely.
+
+6
+00:00:17,659 --> 00:00:20,676
+Because all chats stay in your own agent and deck workspace,
+
+7
+00:00:20,736 --> 00:00:24,431
+it remembers your progress and frequent questions to shape your study plan.
+
+8
+00:00:24,683 --> 00:00:26,364
+Here are three study examples.
+
+9
+00:00:26,424 --> 00:00:30,029
+First, Japanese immersion: speak with the mic, then press Play.
+
+10
+00:00:30,375 --> 00:00:34,317
+[Japanese Card Audio] 窓際の席が空いていたら、そこに座りたいんですが。
+("If there's a window seat available, I'd love to sit there.")
+
+11
+00:00:34,517 --> 00:00:36,158
+Apply the diff with native Undo.
+
+12
+00:00:36,653 --> 00:00:39,669
+Next, blind English drills. Click Listening Quiz.
+
+13
+00:00:39,983 --> 00:00:42,899
+[English Card Audio] "The client's ambiguous reply left the design team unsure
+
+14
+00:00:42,899 --> 00:00:46,462
+whether to ship the prototype on Friday or wait for another review."
+
+15
+00:00:46,742 --> 00:00:49,208
+Check the transcript, then take a grammar drill.
+
+16
+00:00:50,000 --> 00:00:53,193
+AI checks your history, flips the card, and rates it Good.
+
+17
+00:00:54,350 --> 00:00:56,734
+Finally, legal statute recitation.
+
+18
+00:00:56,794 --> 00:01:02,136
+Type the Fourth Amendment from memory for a clause-by-clause audit
+and automatic card flip via MCP.
+
+19
+00:01:04,560 --> 00:01:09,703
+16+ ACP agents, Magpie gateway, and 20 languages — open source.

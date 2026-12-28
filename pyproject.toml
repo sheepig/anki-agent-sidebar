@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "anki-agent-sidebar"
-version = "0.1.0"
+version = "0.1.1"
 description = "Anki Desktop sidebar add-on integrating popular AI agents via Agent Client Protocol (ACP)."
 readme = "README.md"
 requires-python = ">=3.11"

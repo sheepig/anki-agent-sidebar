@@ -182,7 +182,7 @@ class AnkiMcpServer:
                 {
                     "protocolVersion": client_version,
                     "capabilities": {"tools": {}},
-                    "serverInfo": {"name": "anki-agent-sidebar", "version": "0.1.0"},
+                    "serverInfo": {"name": "anki-agent-sidebar", "version": "0.1.1"},
                 },
             )
 

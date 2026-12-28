@@ -157,7 +157,7 @@ class AcpClient:
         self,
         *,
         client_name: str = "anki-agent-sidebar",
-        client_version: str = "0.1.0",
+        client_version: str = "0.1.1",
         allow_fs_read: bool = False,
         allow_fs_write: bool = False,
         allow_terminal: bool = False,

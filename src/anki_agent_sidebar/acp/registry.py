@@ -549,7 +549,7 @@ def fetch_and_cache_registry(registry_url: str, cache_path: Path, timeout: float
     """Fetch official registry.json and persist a local cache under user_files/."""
     req = urllib.request.Request(
         registry_url,
-        headers={"User-Agent": "anki-agent-sidebar/0.1.0"},
+        headers={"User-Agent": "anki-agent-sidebar/0.1.1"},
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         raw_bytes = resp.read()

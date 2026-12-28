@@ -50,6 +50,33 @@ class StepCallout:
     step_num: str
     title: str
     subtitle: str
+    compact_title: str = ""
+
+
+@dataclass(frozen=True)
+class SubtitleCue:
+    t_start: float
+    t_end: float
+    lines: tuple[str, ...]
+
+
+def format_srt_timestamp(sec: float) -> str:
+    ms_total = max(0, int(round(sec * 1000)))
+    hours, rem = divmod(ms_total, 3_600_000)
+    minutes, rem = divmod(rem, 60_000)
+    seconds, ms = divmod(rem, 1000)
+    return f"{hours:02d}:{minutes:02d}:{seconds:02d},{ms:03d}"
+
+
+def write_srt(subtitles: list[SubtitleCue], out_srt: Path) -> None:
+    out_srt.parent.mkdir(parents=True, exist_ok=True)
+    blocks: list[str] = []
+    for idx, cue in enumerate(subtitles, start=1):
+        start_ts = format_srt_timestamp(cue.t_start)
+        end_ts = format_srt_timestamp(cue.t_end)
+        body = "\n".join(cue.lines)
+        blocks.append(f"{idx}\n{start_ts} --> {end_ts}\n{body}\n")
+    out_srt.write_text("\n".join(blocks), encoding="utf-8")
 
 
 def ease_quint(u: float) -> float:
@@ -135,14 +162,20 @@ def render_guided_scene(
     clicks: list[ClickCue],
     zooms: list[ZoomCue],
     callouts: list[StepCallout],
+    callout_layout: str = "bottom_left",
+    compact_chapter_title: str = "",
+    left_panel_width: int = 0,
+    left_panel_heading: str = "",
 ) -> float:
     """Apply smooth zoom camera, vector mouse pointer, click ripples, and step callouts."""
     from PyQt6.QtCore import QPointF, QRectF, Qt
     from PyQt6.QtGui import (
         QColor,
         QFont,
+        QFontMetricsF,
         QGuiApplication,
         QImage,
+        QLinearGradient,
         QPainter,
         QPainterPath,
         QPen,
@@ -228,17 +261,28 @@ def render_guided_scene(
             t = frame_idx / fps
             src_img = QImage(raw, src_w, src_h, src_w * 4, QImage.Format.Format_RGBA8888)
 
-            # 1. Compute Screen Studio smooth zoom crop rectangle from 2720x1530 Retina source
-            scale, fx, fy = eval_camera(t, zooms)
-            crop_w = src_w / scale
-            crop_h = src_h / scale
-            crop_x = fx * src_w - crop_w / 2.0
-            crop_y = fy * src_h - crop_h / 2.0
-            crop_x = max(0.0, min(src_w - crop_w, crop_x))
-            crop_y = max(0.0, min(src_h - crop_h, crop_y))
+            # 1. Compute source crop & destination rect (supports full-height left-trimmed panel mode!)
+            if left_panel_width > 0:
+                scale = 1.0
+                dst_x = float(left_panel_width)
+                dst_w = float(OUT_W - left_panel_width)
+                crop_h = float(src_h)
+                crop_w = min(float(src_w), dst_w * (float(src_h) / float(OUT_H)))
+                crop_x = float(src_w) - crop_w
+                crop_y = 0.0
+            else:
+                scale, fx, fy = eval_camera(t, zooms)
+                dst_x = 0.0
+                dst_w = float(OUT_W)
+                crop_w = src_w / scale
+                crop_h = src_h / scale
+                crop_x = fx * src_w - crop_w / 2.0
+                crop_y = fy * src_h - crop_h / 2.0
+                crop_x = max(0.0, min(src_w - crop_w, crop_x))
+                crop_y = max(0.0, min(src_h - crop_h, crop_y))
 
             def _to_out(nx: float, ny: float) -> tuple[float, float]:
-                ox = (nx * src_w - crop_x) * (OUT_W / crop_w)
+                ox = dst_x + (nx * src_w - crop_x) * (dst_w / crop_w)
                 oy = (ny * src_h - crop_y) * (OUT_H / crop_h)
                 return (ox, oy)
 
@@ -248,10 +292,94 @@ def render_guided_scene(
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
 
             p.drawImage(
-                QRectF(0, 0, OUT_W, OUT_H),
+                QRectF(dst_x, 0, dst_w, OUT_H),
                 src_img,
                 QRectF(crop_x, crop_y, crop_w, crop_h),
             )
+
+            if left_panel_width > 0:
+                pw = float(left_panel_width)
+                bg_grad = QLinearGradient(0, 0, pw, OUT_H)
+                bg_grad.setColorAt(0.0, QColor("#0b1120"))
+                bg_grad.setColorAt(0.55, QColor("#111c3a"))
+                bg_grad.setColorAt(1.0, QColor("#0f172a"))
+                p.fillRect(QRectF(0, 0, pw, OUT_H), bg_grad)
+
+                glow = QRadialGradient(pw * 0.25, OUT_H * 0.16, pw * 0.85)
+                glow.setColorAt(0.0, QColor(59, 130, 246, 52))
+                glow.setColorAt(1.0, QColor(59, 130, 246, 0))
+                p.fillRect(QRectF(0, 0, pw, OUT_H), glow)
+
+                p.setPen(QPen(QColor(148, 163, 184, 75), 1.5))
+                p.drawLine(QPointF(pw - 0.75, 0), QPointF(pw - 0.75, OUT_H))
+
+                # Top kicker pill
+                kp = QPainterPath()
+                kp.addRoundedRect(QRectF(36, 48, 250, 34), 17, 17)
+                p.fillPath(kp, QColor(37, 99, 235, 55))
+                p.setPen(QPen(QColor(96, 165, 250, 155), 1.2))
+                p.drawPath(kp)
+                p.setPen(QColor("#93c5fd"))
+                p.setFont(_font(13, QFont.Weight.DemiBold))
+                p.drawText(QRectF(36, 48, 250, 34), Qt.AlignmentFlag.AlignCenter, "OVERVIEW · HOW IT WORKS")
+
+                # Heading
+                p.setPen(QColor("#f8fafc"))
+                p.setFont(_font(34, QFont.Weight.Bold))
+                p.drawText(
+                    QRectF(36, 100, pw - 72, 92),
+                    Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
+                    left_panel_heading or chapter_title,
+                )
+
+                # Highlighted feature cards synced to callouts
+                card_y = 224.0
+                card_h = 136.0
+                card_gap = 18.0
+                active_idx = -1
+                for idx, co in enumerate(callouts):
+                    if co.t_start <= t <= co.t_end:
+                        active_idx = idx
+                        break
+
+                for idx, co in enumerate(callouts):
+                    is_active = idx == active_idx
+                    is_done = active_idx > idx
+                    cy = card_y + idx * (card_h + card_gap)
+                    cp = QPainterPath()
+                    cp.addRoundedRect(QRectF(36, cy, pw - 72, card_h), 14, 14)
+                    if is_active:
+                        p.fillPath(cp, QColor(37, 99, 235, 42))
+                        p.setPen(QPen(QColor(96, 165, 250, 220), 2.0))
+                    else:
+                        p.fillPath(cp, QColor(255, 255, 255, 13))
+                        p.setPen(QPen(QColor(148, 163, 184, 52), 1.2))
+                    p.drawPath(cp)
+
+                    # Step number badge
+                    bp = QPainterPath()
+                    bp.addRoundedRect(QRectF(52, cy + 18, 44, 30), 8, 8)
+                    badge_bg = QColor("#2563eb") if is_active else (QColor("#1e3a8a") if is_done else QColor(51, 65, 85, 190))
+                    p.fillPath(bp, badge_bg)
+                    p.setPen(QColor("#ffffff") if (is_active or is_done) else QColor("#cbd5e1"))
+                    p.setFont(_font(14, QFont.Weight.Bold))
+                    p.drawText(QRectF(52, cy + 18, 44, 30), Qt.AlignmentFlag.AlignCenter, f"0{idx + 1}")
+
+                    p.setPen(QColor("#f8fafc") if is_active else QColor("#cbd5e1"))
+                    p.setFont(_font(19, QFont.Weight.Bold if is_active else QFont.Weight.DemiBold))
+                    p.drawText(
+                        QRectF(108, cy + 16, pw - 160, 34),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        co.title,
+                    )
+
+                    p.setPen(QColor("#dbeafe") if is_active else QColor("#94a3b8"))
+                    p.setFont(_font(14, QFont.Weight.Normal))
+                    p.drawText(
+                        QRectF(52, cy + 60, pw - 104, 64),
+                        Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap,
+                        co.subtitle,
+                    )
 
             # 2. Draw click spotlight halo & expanding concentric click ripples
             click_press = 0.0
@@ -296,63 +424,129 @@ def render_guided_scene(
                     active_callout = (co, ease_quint(min(fade_in, fade_out)))
                     break
 
-            bx, by, bw, bh = 32, 892, 760, 76
-            if active_callout is not None:
-                co, alpha_f = active_callout
-                p.save()
-                p.setOpacity(alpha_f)
-                slide_y = (1.0 - alpha_f) * 10.0
-                path = QPainterPath()
-                path.addRoundedRect(QRectF(bx, by + slide_y, bw, bh), 14, 14)
-                p.fillPath(path, QColor(15, 23, 42, 236))
-                p.setPen(QPen(QColor(96, 165, 250, 190), 1.8))
-                p.drawPath(path)
+            if left_panel_width > 0:
+                pass
+            elif callout_layout == "top_left":
+                tx, ty, th = 18, 12, 40
+                label_font = _font(14, QFont.Weight.DemiBold)
+                fm = QFontMetricsF(label_font)
+                if active_callout is not None:
+                    co, alpha_f = active_callout
+                    badge_txt = co.step_num
+                    label_txt = co.compact_title or co.title.split("·")[0].strip()
+                    p.save()
+                    p.setOpacity(alpha_f)
+                    slide_x = (1.0 - alpha_f) * -8.0
+                    text_w = min(232.0, fm.horizontalAdvance(label_txt) + 12.0)
+                    tw = min(302.0, 58.0 + text_w + 14.0)
+                    path = QPainterPath()
+                    path.addRoundedRect(QRectF(tx + slide_x, ty, tw, th), 10, 10)
+                    p.fillPath(path, QColor(15, 23, 42, 232))
+                    p.setPen(QPen(QColor(96, 165, 250, 190), 1.5))
+                    p.drawPath(path)
 
-                sp = QPainterPath()
-                sp.addRoundedRect(QRectF(bx + 12, by + slide_y + 17, 52, 42), 9, 9)
-                p.fillPath(sp, QColor("#2563eb"))
-                p.setPen(QColor("#ffffff"))
-                p.setFont(_font(17, QFont.Weight.Bold))
-                p.drawText(QRectF(bx + 12, by + slide_y + 17, 52, 42), Qt.AlignmentFlag.AlignCenter, co.step_num)
+                    sp = QPainterPath()
+                    sp.addRoundedRect(QRectF(tx + slide_x + 6, ty + 6, 42, 28), 7, 7)
+                    p.fillPath(sp, QColor("#2563eb"))
+                    p.setPen(QColor("#ffffff"))
+                    p.setFont(_font(13, QFont.Weight.Bold))
+                    p.drawText(QRectF(tx + slide_x + 6, ty + 6, 42, 28), Qt.AlignmentFlag.AlignCenter, badge_txt)
 
-                p.setPen(QColor("#f8fafc"))
-                p.setFont(_font(18, QFont.Weight.Bold))
-                p.drawText(
-                    QRectF(bx + 76, by + slide_y + 8, bw - 92, 34),
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    co.title,
-                )
+                    p.setPen(QColor("#f8fafc"))
+                    p.setFont(label_font)
+                    elided = fm.elidedText(label_txt, Qt.TextElideMode.ElideRight, tw - 66.0)
+                    p.drawText(
+                        QRectF(tx + slide_x + 56, ty + 5, tw - 64.0, 30),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        elided,
+                    )
+                    p.restore()
+                elif t >= 0.2:
+                    label_txt = compact_chapter_title or chapter_title.split("·")[0].strip()
+                    p.save()
+                    p.setOpacity(min(1.0, (t - 0.2) / 0.3))
+                    text_w = min(236.0, fm.horizontalAdvance(label_txt) + 12.0)
+                    tw = min(302.0, 52.0 + text_w + 14.0)
+                    path = QPainterPath()
+                    path.addRoundedRect(QRectF(tx, ty, tw, th), 10, 10)
+                    p.fillPath(path, QColor(15, 23, 42, 218))
+                    p.setPen(QPen(QColor(96, 165, 250, 145), 1.3))
+                    p.drawPath(path)
 
-                p.setPen(QColor("#cbd5e1"))
-                p.setFont(_font(14, QFont.Weight.Normal))
-                p.drawText(
-                    QRectF(bx + 76, by + slide_y + 44, bw - 92, 24),
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    co.subtitle,
-                )
-                p.restore()
-            elif t >= 0.2:
-                p.save()
-                p.setOpacity(min(1.0, (t - 0.2) / 0.3))
-                path = QPainterPath()
-                path.addRoundedRect(QRectF(bx, by + 10, 540, 58), 13, 13)
-                p.fillPath(path, QColor(15, 23, 42, 220))
-                p.setPen(QPen(QColor(96, 165, 250, 135), 1.4))
-                p.drawPath(path)
-                sp = QPainterPath()
-                sp.addRoundedRect(QRectF(bx + 10, by + 21, 44, 36), 8, 8)
-                p.fillPath(sp, QColor("#2563eb"))
-                p.setPen(QColor("#ffffff"))
-                p.setFont(_font(16, QFont.Weight.Bold))
-                p.drawText(QRectF(bx + 10, by + 21, 44, 36), Qt.AlignmentFlag.AlignCenter, chapter_tag)
-                p.setPen(QColor("#f8fafc"))
-                p.setFont(_font(18, QFont.Weight.DemiBold))
-                p.drawText(
-                    QRectF(bx + 66, by + 21, 460, 36),
-                    Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                    chapter_title,
-                )
-                p.restore()
+                    sp = QPainterPath()
+                    sp.addRoundedRect(QRectF(tx + 6, ty + 6, 36, 28), 7, 7)
+                    p.fillPath(sp, QColor("#2563eb"))
+                    p.setPen(QColor("#ffffff"))
+                    p.setFont(_font(13, QFont.Weight.Bold))
+                    p.drawText(QRectF(tx + 6, ty + 6, 36, 28), Qt.AlignmentFlag.AlignCenter, chapter_tag)
+
+                    p.setPen(QColor("#f8fafc"))
+                    p.setFont(label_font)
+                    elided = fm.elidedText(label_txt, Qt.TextElideMode.ElideRight, tw - 58.0)
+                    p.drawText(
+                        QRectF(tx + 50, ty + 5, tw - 58.0, 30),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        elided,
+                    )
+                    p.restore()
+            else:
+                bx, by, bw, bh = 32, 892, 760, 76
+                if active_callout is not None:
+                    co, alpha_f = active_callout
+                    p.save()
+                    p.setOpacity(alpha_f)
+                    slide_y = (1.0 - alpha_f) * 10.0
+                    path = QPainterPath()
+                    path.addRoundedRect(QRectF(bx, by + slide_y, bw, bh), 14, 14)
+                    p.fillPath(path, QColor(15, 23, 42, 236))
+                    p.setPen(QPen(QColor(96, 165, 250, 190), 1.8))
+                    p.drawPath(path)
+
+                    sp = QPainterPath()
+                    sp.addRoundedRect(QRectF(bx + 12, by + slide_y + 17, 52, 42), 9, 9)
+                    p.fillPath(sp, QColor("#2563eb"))
+                    p.setPen(QColor("#ffffff"))
+                    p.setFont(_font(17, QFont.Weight.Bold))
+                    p.drawText(QRectF(bx + 12, by + slide_y + 17, 52, 42), Qt.AlignmentFlag.AlignCenter, co.step_num)
+
+                    p.setPen(QColor("#f8fafc"))
+                    p.setFont(_font(18, QFont.Weight.Bold))
+                    p.drawText(
+                        QRectF(bx + 76, by + slide_y + 8, bw - 92, 34),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        co.title,
+                    )
+
+                    p.setPen(QColor("#cbd5e1"))
+                    p.setFont(_font(14, QFont.Weight.Normal))
+                    p.drawText(
+                        QRectF(bx + 76, by + slide_y + 44, bw - 92, 24),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        co.subtitle,
+                    )
+                    p.restore()
+                elif t >= 0.2:
+                    p.save()
+                    p.setOpacity(min(1.0, (t - 0.2) / 0.3))
+                    path = QPainterPath()
+                    path.addRoundedRect(QRectF(bx, by + 10, 540, 58), 13, 13)
+                    p.fillPath(path, QColor(15, 23, 42, 220))
+                    p.setPen(QPen(QColor(96, 165, 250, 135), 1.4))
+                    p.drawPath(path)
+                    sp = QPainterPath()
+                    sp.addRoundedRect(QRectF(bx + 10, by + 21, 44, 36), 8, 8)
+                    p.fillPath(sp, QColor("#2563eb"))
+                    p.setPen(QColor("#ffffff"))
+                    p.setFont(_font(16, QFont.Weight.Bold))
+                    p.drawText(QRectF(bx + 10, by + 21, 44, 36), Qt.AlignmentFlag.AlignCenter, chapter_tag)
+                    p.setPen(QColor("#f8fafc"))
+                    p.setFont(_font(18, QFont.Weight.DemiBold))
+                    p.drawText(
+                        QRectF(bx + 66, by + 21, 460, 36),
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                        chapter_title,
+                    )
+                    p.restore()
 
             # 4. Draw crisp macOS vector mouse cursor arrow (always on top!)
             cur_nx, cur_ny = eval_cursor(t, waypoints)
@@ -560,11 +754,11 @@ def render_static_graphics(
         p.drawText(QRectF(rx + 28, ry + 92, cw - 56, 110), Qt.AlignmentFlag.AlignLeft | Qt.TextFlag.TextWordWrap, desc)
     _draw_pill(
         p,
-        620,
+        520,
         755,
-        680,
+        880,
         68,
-        "Anki Agent Sidebar (ACP)  ·  github.com",
+        "https://github.com/sheepig/anki-agent-sidebar",
         bg=QColor(37, 99, 235, 220),
         border=QColor(147, 197, 253, 200),
         fg=QColor("#ffffff"),

@@ -10,6 +10,7 @@ can render pixel-accurate cursor guidance, click ripples, and smooth Screen Stud
 
 from __future__ import annotations
 
+import argparse
 import base64
 import json
 import os
@@ -193,6 +194,25 @@ def _seed_demo_environment(base_dir: Path) -> dict[str, int]:
     }
     (addon_dst / "meta.json").write_text(
         json.dumps({"name": "Anki Agent Sidebar (ACP)", "mod": 1, "config": demo_config}, indent=2),
+        encoding="utf-8",
+    )
+
+    # Seed realistic layered Global + Deck Project AGENTS.md so Settings -> Prompts looks rich on camera
+    global_agents_md = addon_dst / "user_files" / "AGENTS.md"
+    global_agents_md.parent.mkdir(parents=True, exist_ok=True)
+    global_agents_md.write_text(
+        "# Global Anki Study Instructions\n\n"
+        "- Adapt explanations to the learner's goals instead of repeating static card text.\n"
+        "- Track recurring mistakes across sessions and adjust follow-up drills.\n"
+        "- Propose concise card note improvements via propose_note_patch when helpful.\n",
+        encoding="utf-8",
+    )
+    jp_proj_dir = addon_dst / "user_files" / "projects" / "japanese_immersion"
+    jp_proj_dir.mkdir(parents=True, exist_ok=True)
+    (jp_proj_dir / "AGENTS.md").write_text(
+        "# Japanese::Immersion Project Notes\n\n"
+        "- Focus on JLPT N3/N2 natural spoken nuance and polite café/daily expressions.\n"
+        "- Coach pitch accent and attach ja-JP shadowing clips when the learner speaks.\n",
         encoding="utf-8",
     )
 
@@ -459,23 +479,35 @@ class FrameRecorder:
         }
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Record real Anki Desktop demo clips and DOM targets.")
+    parser.add_argument(
+        "--only-scene0",
+        action="store_true",
+        help="Only record scene0_overview and merge it into the existing timeline.json.",
+    )
+    args = parser.parse_args(argv)
+
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
     CLIPS_DIR.mkdir(parents=True, exist_ok=True)
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 
-    jp_voice_bytes = _synthesize_wav(
-        "窓際の席が空いていたら、そこに座りたいんですが。",
-        "Kyoko",
-        AUDIO_DIR / "jp_sentence.wav",
-        rate=165,
-    )
-    en_listen_bytes = _synthesize_wav(
-        "The client's ambiguous reply left the design team unsure whether to ship the prototype on Friday or wait for another review.",
-        "Samantha",
-        AUDIO_DIR / "en_listening.wav",
-        rate=172,
-    )
+    if args.only_scene0 and (AUDIO_DIR / "jp_sentence.wav").exists():
+        jp_voice_bytes = (AUDIO_DIR / "jp_sentence.wav").read_bytes()
+        en_listen_bytes = (AUDIO_DIR / "en_listening.wav").read_bytes()
+    else:
+        jp_voice_bytes = _synthesize_wav(
+            "窓際の席が空いていたら、そこに座りたいんですが。",
+            "Kyoko",
+            AUDIO_DIR / "jp_sentence.wav",
+            rate=165,
+        )
+        en_listen_bytes = _synthesize_wav(
+            "The client's ambiguous reply left the design team unsure whether to ship the prototype on Friday or wait for another review.",
+            "Samantha",
+            AUDIO_DIR / "en_listening.wav",
+            rate=172,
+        )
     jp_voice_b64 = base64.b64encode(jp_voice_bytes).decode("ascii")
     assert len(en_listen_bytes) > 100
 
@@ -488,6 +520,8 @@ def main() -> int:
     from aqt.qt import QPoint, Qt, QTimer
 
     timeline: dict[str, Any] = {}
+    if args.only_scene0 and TIMELINE_JSON.exists():
+        timeline = json.loads(TIMELINE_JSON.read_text(encoding="utf-8"))
     state: dict[str, Any] = {"recorder": None}
 
     def _get_controller() -> Any:
@@ -556,9 +590,82 @@ def main() -> int:
         if ctrl._dock:
             aqt.mw.resizeDocks([ctrl._dock.dock], [490], Qt.Orientation.Horizontal)
 
-        # ---- SCENE 1: Japanese Immersion (English learner + Voice Input + Audio Card + Diff Apply) ----
+        # ---- SCENE 0: Product Overview & Settings Tour (ACP Agents, Templates, Project Workspace/MCP, AGENTS.md) ----
         aqt.mw.col.decks.select(decks["jp"])
         aqt.mw.moveToState("review")
+
+        def s0_start() -> None:
+            if ctrl._dock:
+                aqt.mw.resizeDocks([ctrl._dock.dock], [490], Qt.Orientation.Horizontal)
+            rec = _start_clip("scene0_overview")
+            rec.mark("overview_visible")
+            _probe_sidebar_selector(rec, "agent_btn", "document.getElementById('agent-select-btn')")
+            _probe_sidebar_selector(rec, "settings_btn", "document.getElementById('btn-settings')")
+
+            def s0_open_agents() -> None:
+                rec.mark("open_agents")
+                _sidebar_js("document.getElementById('agent-select-btn')?.click();")
+
+            def s0_close_agents_and_open_settings() -> None:
+                rec.mark("open_settings")
+                _sidebar_js(
+                    "(() => {"
+                    "  const btn = document.getElementById('agent-select-btn');"
+                    "  if (btn && btn.getAttribute('aria-expanded') === 'true') btn.click();"
+                    "  document.getElementById('btn-settings')?.click();"
+                    "})()"
+                )
+
+            def s0_probe_tabs() -> None:
+                _probe_sidebar_selector(rec, "tab_modes", "document.getElementById('tab-modes')")
+                _probe_sidebar_selector(rec, "tab_project", "document.getElementById('tab-project')")
+                _probe_sidebar_selector(rec, "tab_prompts", "document.getElementById('tab-prompts')")
+
+            def s0_click_modes() -> None:
+                rec.mark("open_modes")
+                _sidebar_js("document.getElementById('tab-modes')?.click();")
+
+            def s0_scroll_modes() -> None:
+                rec.mark("scroll_modes")
+                _sidebar_js(
+                    "(() => { const el = document.getElementById('panel-modes'); if (el) el.scrollTo({ top: 190, behavior: 'smooth' }); })()"
+                )
+
+            def s0_click_project() -> None:
+                rec.mark("open_project")
+                _sidebar_js("document.getElementById('tab-project')?.click();")
+
+            def s0_scroll_project() -> None:
+                rec.mark("scroll_project")
+                _sidebar_js(
+                    "(() => { const el = document.getElementById('panel-project'); if (el) el.scrollTo({ top: 340, behavior: 'smooth' }); })()"
+                )
+
+            def s0_click_prompts() -> None:
+                rec.mark("open_prompts")
+                _sidebar_js("document.getElementById('tab-prompts')?.click();")
+
+            def s0_finish() -> None:
+                _stop_clip("scene0_overview")
+                _sidebar_js("document.getElementById('btn-settings-back')?.click();")
+                if args.only_scene0:
+                    TIMELINE_JSON.write_text(json.dumps(timeline, indent=2), encoding="utf-8")
+                    print(f"TIMELINE UPDATED (scene0_overview): {TIMELINE_JSON}")
+                    aqt.mw.close()
+                else:
+                    QTimer.singleShot(450, s1_start)
+
+            QTimer.singleShot(1100, s0_open_agents)
+            QTimer.singleShot(6000, s0_close_agents_and_open_settings)
+            QTimer.singleShot(6400, s0_probe_tabs)
+            QTimer.singleShot(6900, s0_click_modes)
+            QTimer.singleShot(9400, s0_scroll_modes)
+            QTimer.singleShot(12800, s0_click_project)
+            QTimer.singleShot(14400, s0_scroll_project)
+            QTimer.singleShot(17200, s0_click_prompts)
+            QTimer.singleShot(21000, s0_finish)
+
+        # ---- SCENE 1: Japanese Immersion (English learner + Voice Input + Audio Card + Diff Apply) ----
 
         def s1_start() -> None:
             if ctrl._dock:
@@ -780,7 +887,7 @@ def main() -> int:
             QTimer.singleShot(5800, s3_audit_cue)
             QTimer.singleShot(11600, s3_finish)
 
-        QTimer.singleShot(2000, s1_start)
+        QTimer.singleShot(2000, s0_start)
 
     def _on_profile_open() -> None:
         QTimer.singleShot(400, _run_sequence)

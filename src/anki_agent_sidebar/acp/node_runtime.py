@@ -20,7 +20,7 @@ from typing import Any
 
 DEFAULT_NODE_DIST_BASE_URL = "https://nodejs.org/dist"
 DEFAULT_MIN_NODE_MAJOR = 24
-_USER_AGENT = "anki-agent-sidebar/0.1.0"
+_USER_AGENT = "anki-agent-sidebar/0.1.1"
 
 
 @dataclass(frozen=True, slots=True)
